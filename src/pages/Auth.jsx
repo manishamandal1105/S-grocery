@@ -1,0 +1,234 @@
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Store, Phone, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+
+function normalizeAuthEmail(input) {
+  const trimmed = String(input || '').trim();
+  if (trimmed.includes('@')) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `${digits}@gramindokan.local`;
+  }
+  return trimmed;
+}
+
+export default function Auth({ mode = 'login', user, onShopSaved }) {
+  const { t } = useTranslation();
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // One-time Single Shop Profile Setup state
+  const [shopName, setShopName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [upiId, setUpiId] = useState('');
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    if (!isSupabaseConfigured || !supabase) {
+      setError(t('auth.missingEnv'));
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      const email = normalizeAuthEmail(identifier);
+      const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+      if (err) throw err;
+    } catch (err) {
+      setError(err.message || 'Sign in failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleShopSetupSubmit = async (e) => {
+    e.preventDefault();
+    if (!shopName.trim() || !ownerName.trim()) return;
+    setLoading(true);
+    setError('');
+    try {
+      await onShopSaved({
+        shop_name: shopName.trim(),
+        owner_name: ownerName.trim(),
+        phone: phone.trim(),
+        upi_id: upiId.trim(),
+        language: 'en',
+      });
+    } catch (err) {
+      setError(err.message || 'Could not save shop profile');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (mode === 'setup' && user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4 py-8">
+        <div className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-card">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+            <Store className="h-6 w-6" />
+          </div>
+
+          <h2 className="mt-4 text-xl font-extrabold text-stone-900">{t('auth.setupTitle')}</h2>
+          <p className="mt-1 text-sm text-stone-500">{t('auth.setupSubtitle')}</p>
+
+          {error && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleShopSetupSubmit} className="mt-5 space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {t('auth.shopName')} *
+              </label>
+              <input
+                required
+                type="text"
+                value={shopName}
+                onChange={(e) => setShopName(e.target.value)}
+                placeholder={t('auth.shopNamePlaceholder')}
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {t('auth.ownerName')} *
+              </label>
+              <input
+                required
+                type="text"
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder={t('auth.ownerNamePlaceholder')}
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-stone-700">{t('auth.phone')}</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={t('auth.phonePlaceholder')}
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-stone-700">{t('auth.upiId')}</label>
+              <input
+                type="text"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder={t('auth.upiPlaceholder')}
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-4 py-3 text-base font-bold text-white shadow-md hover:bg-emerald-800 active:scale-[0.98]"
+            >
+              <CheckCircle2 className="h-5 w-5" />
+              <span>{t('auth.saveShopBtn')}</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-900 via-emerald-800 to-stone-900 px-4 py-8">
+      <div className="w-full max-w-md">
+        {/* Header Bar */}
+        <div className="flex items-center justify-center gap-3 text-white">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
+            <Store className="h-7 w-7 text-amber-300" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold leading-tight">{t('app.name')}</h1>
+            <p className="text-xs text-emerald-100">{t('app.tagline')}</p>
+          </div>
+        </div>
+
+        {/* Single-Shop Owner Sign In Card */}
+        <div className="mt-6 rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
+          <h2 className="text-xl font-extrabold text-stone-900">{t('auth.welcome')}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-stone-500">{t('auth.subtitle')}</p>
+
+          {!isSupabaseConfigured && (
+            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
+              {t('auth.missingEnv')}
+            </div>
+          )}
+
+          {error && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {t('auth.mobileOrEmail')}
+              </label>
+              <div className="relative">
+                <Phone className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
+                <input
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder={t('auth.mobileOrEmailPlaceholder')}
+                  className="w-full rounded-xl border border-stone-300 py-3 pl-10 pr-3.5 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {t('auth.password')}
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t('auth.passwordPlaceholder')}
+                  className="w-full rounded-xl border border-stone-300 py-3 pl-10 pr-3.5 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || !isSupabaseConfigured}
+              className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-extrabold text-white shadow-md hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+            >
+              {loading ? t('app.loading') : t('auth.loginBtn')}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

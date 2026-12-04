@@ -1,0 +1,354 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { db } from './lib/db';
+import {
+  syncFromCloud,
+  loadShopBundle,
+  saveShopProfile,
+  upsertProduct,
+  restockProduct,
+  deleteProduct,
+  saveCustomer,
+  createBillAtomic,
+  addKhataEntry,
+  saveSupplier,
+  addSupplierEntry,
+  addExpense,
+} from './lib/dataService';
+import { initSyncListeners, subscribeSync, processSyncQueue } from './lib/syncEngine';
+
+import Sidebar from './components/Sidebar';
+import TopBar from './components/TopBar';
+import BottomNav from './components/BottomNav';
+import Auth from './pages/Auth';
+import Dashboard from './pages/Dashboard';
+import Billing from './pages/Billing';
+import BakiKhata from './pages/BakiKhata';
+import Inventory from './pages/Inventory';
+import Mahajan from './pages/Mahajan';
+import Reports from './pages/Reports';
+
+export default function App() {
+  const { t } = useTranslation();
+
+  const [booting, setBooting] = useState(true);
+  const [user, setUser] = useState(null);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [inventoryFilter, setInventoryFilter] = useState('all');
+  const [khataAction, setKhataAction] = useState(null);
+
+  const [syncState, setSyncState] = useState({
+    online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    pendingCount: 0,
+    syncing: false,
+  });
+
+  const [bundle, setBundle] = useState({
+    shop: null,
+    products: [],
+    customers: [],
+    bills: [],
+    billItems: [],
+    khataTransactions: [],
+    suppliers: [],
+    supplierTransactions: [],
+    expenses: [],
+  });
+
+  const shopId = user?.id || null;
+  const contextRef = useRef({ shopId: null, onSynced: null });
+
+  const refreshLocal = useCallback(async (targetShopId) => {
+    if (!targetShopId) return;
+    const data = await loadShopBundle(targetShopId);
+    setBundle(data);
+  }, []);
+
+  const refreshAll = useCallback(
+    async (targetShopId) => {
+      if (!targetShopId) return;
+      await refreshLocal(targetShopId);
+      if (isSupabaseConfigured) {
+        try {
+          await syncFromCloud(targetShopId);
+          await refreshLocal(targetShopId);
+        } catch (err) {
+          console.warn('Cloud sync skipped/failed (offline fallback active):', err);
+        }
+      }
+    },
+    [refreshLocal]
+  );
+
+  // Sync status listener + online auto-sync
+  useEffect(() => {
+    contextRef.current = {
+      shopId,
+      onSynced: () => refreshAll(shopId),
+    };
+  }, [shopId, refreshAll]);
+
+  useEffect(() => {
+    const unsub = subscribeSync(setSyncState);
+    initSyncListeners(() => contextRef.current);
+    return unsub;
+  }, []);
+
+  // Auth & Bootstrapping (also purge any leftover demo data from IndexedDB)
+  useEffect(() => {
+    let mounted = true;
+
+    async function initAuth() {
+      try {
+        // Clear any leftover demo storage if it existed from earlier sessions
+        if (localStorage.getItem('gramin_demo_mode')) {
+          localStorage.removeItem('gramin_demo_mode');
+          const demoId = 'demo-shop-0001';
+          await Promise.all([
+            db.shops.delete(demoId),
+            db.products.where('shop_id').equals(demoId).delete(),
+            db.customers.where('shop_id').equals(demoId).delete(),
+            db.bills.where('shop_id').equals(demoId).delete(),
+            db.khata_transactions.where('shop_id').equals(demoId).delete(),
+            db.suppliers.where('shop_id').equals(demoId).delete(),
+            db.supplier_transactions.where('shop_id').equals(demoId).delete(),
+            db.expenses.where('shop_id').equals(demoId).delete(),
+          ]);
+        }
+
+        if (isSupabaseConfigured && supabase) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (mounted && session?.user) {
+            setUser(session.user);
+            await refreshAll(session.user.id);
+          }
+        }
+      } finally {
+        if (mounted) setBooting(false);
+      }
+    }
+
+    initAuth();
+
+    let authSub = null;
+    if (isSupabaseConfigured && supabase) {
+      const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+        if (!mounted) return;
+        const nextUser = session?.user || null;
+        setUser(nextUser);
+        if (nextUser) {
+          await refreshAll(nextUser.id);
+        }
+      });
+      authSub = data.subscription;
+    }
+
+    return () => {
+      mounted = false;
+      if (authSub) authSub.unsubscribe();
+    };
+  }, [refreshAll]);
+
+  const handleLogout = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+    }
+    setUser(null);
+    setBundle({
+      shop: null,
+      products: [],
+      customers: [],
+      bills: [],
+      billItems: [],
+      khataTransactions: [],
+      suppliers: [],
+      supplierTransactions: [],
+      expenses: [],
+    });
+    setActiveTab('dashboard');
+  };
+
+  const handleNavigate = (tab, options = {}) => {
+    if (tab === 'inventory' && options.filter) {
+      setInventoryFilter(options.filter);
+    }
+    if (tab === 'khata' && options.openNewEntry) {
+      setKhataAction({ openNewEntry: true });
+    }
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSyncNow = async () => {
+    if (!shopId) return;
+    await processSyncQueue(shopId);
+    await syncFromCloud(shopId);
+    await refreshLocal(shopId);
+  };
+
+  if (booting) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-emerald-800 text-white">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-amber-300" />
+        <p className="mt-3 text-sm font-bold">{t('app.loading')}</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Auth mode="login" />;
+  }
+
+  if (user && !bundle.shop) {
+    return (
+      <Auth
+        mode="setup"
+        user={user}
+        onShopSaved={async (profile) => {
+          await saveShopProfile(user.id, profile);
+          await refreshLocal(user.id);
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-stone-100">
+      <Sidebar
+        shop={bundle.shop}
+        activeTab={activeTab}
+        syncState={syncState}
+        onNavigate={(tab) => handleNavigate(tab)}
+        onSyncNow={handleSyncNow}
+        onLogout={handleLogout}
+      />
+
+      <div className="md:pl-64 pb-24 md:pb-10">
+        <TopBar
+          shop={bundle.shop}
+          activeTab={activeTab}
+          syncState={syncState}
+          onSyncNow={handleSyncNow}
+          onOpenReports={() => handleNavigate('reports')}
+          onQuickNewBill={() => handleNavigate('billing')}
+        />
+
+        <main className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 lg:px-8">
+          {activeTab === 'dashboard' && (
+            <Dashboard
+              products={bundle.products}
+              customers={bundle.customers}
+              bills={bundle.bills}
+              expenses={bundle.expenses}
+              suppliers={bundle.suppliers}
+              onNavigate={handleNavigate}
+            />
+          )}
+
+          {activeTab === 'billing' && (
+            <Billing
+              shop={bundle.shop}
+              products={bundle.products}
+              customers={bundle.customers}
+              onCreateBill={async (payload) => {
+                const res = await createBillAtomic({
+                  ...payload,
+                  shopId,
+                });
+                await refreshLocal(shopId);
+                return res;
+              }}
+              onQuickAddCustomer={async (custData) => {
+                const created = await saveCustomer(shopId, custData);
+                await refreshLocal(shopId);
+                return created;
+              }}
+            />
+          )}
+
+          {activeTab === 'khata' && (
+            <BakiKhata
+              shop={bundle.shop}
+              customers={bundle.customers}
+              khataTransactions={bundle.khataTransactions}
+              initialAction={khataAction}
+              onClearInitialAction={() => setKhataAction(null)}
+              onSaveCustomer={async (custData) => {
+                const created = await saveCustomer(shopId, custData);
+                await refreshLocal(shopId);
+                return created;
+              }}
+              onAddKhataEntry={async (entry) => {
+                await addKhataEntry({ ...entry, shopId });
+                await refreshLocal(shopId);
+              }}
+            />
+          )}
+
+          {activeTab === 'inventory' && (
+            <Inventory
+              products={bundle.products}
+              initialFilter={inventoryFilter}
+              onClearInitialFilter={() => setInventoryFilter('all')}
+              onSaveProduct={async (prodData) => {
+                await upsertProduct(shopId, prodData);
+                await refreshLocal(shopId);
+              }}
+              onRestockProduct={async (prod, qty, buyPrice) => {
+                await restockProduct(shopId, prod, qty, buyPrice);
+                await refreshLocal(shopId);
+              }}
+              onDeleteProduct={async (prodId) => {
+                await deleteProduct(shopId, prodId);
+                await refreshLocal(shopId);
+              }}
+            />
+          )}
+
+          {activeTab === 'mahajan' && (
+            <Mahajan
+              suppliers={bundle.suppliers}
+              supplierTransactions={bundle.supplierTransactions}
+              expenses={bundle.expenses}
+              onSaveSupplier={async (suppData) => {
+                const created = await saveSupplier(shopId, suppData);
+                await refreshLocal(shopId);
+                return created;
+              }}
+              onAddSupplierEntry={async (entry) => {
+                await addSupplierEntry({ ...entry, shopId });
+                await refreshLocal(shopId);
+              }}
+              onAddExpense={async (expData) => {
+                await addExpense({ ...expData, shopId });
+                await refreshLocal(shopId);
+              }}
+              onOpenReports={() => handleNavigate('reports')}
+            />
+          )}
+
+          {activeTab === 'reports' && (
+            <Reports
+              shop={bundle.shop}
+              products={bundle.products}
+              customers={bundle.customers}
+              bills={bundle.bills}
+              billItems={bundle.billItems}
+              expenses={bundle.expenses}
+              onSaveShop={async (profile) => {
+                await saveShopProfile(shopId, profile);
+                await refreshLocal(shopId);
+              }}
+              onLogout={handleLogout}
+            />
+          )}
+        </main>
+      </div>
+
+      <BottomNav activeTab={activeTab} onNavigate={(tab) => handleNavigate(tab)} />
+    </div>
+  );
+}

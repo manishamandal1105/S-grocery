@@ -1,0 +1,496 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Search,
+  Plus,
+  PackagePlus,
+  Edit3,
+  Trash2,
+  AlertTriangle,
+  Clock,
+  X,
+} from 'lucide-react';
+import { formatINR, formatQty, daysUntil } from '../utils/formatters';
+
+const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'pkt'];
+
+const EMPTY_FORM = {
+  id: null,
+  name: '',
+  unit: 'kg',
+  buying_price: '',
+  selling_price: '',
+  stock_qty: '',
+  min_stock_alert: '5',
+  expiry_date: '',
+};
+
+export default function Inventory({
+  products = [],
+  initialFilter = 'all',
+  onClearInitialFilter,
+  onSaveProduct,
+  onRestockProduct,
+  onDeleteProduct,
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState(initialFilter || 'all');
+
+  // Product Form Modal
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  // Restock Modal
+  const [restockItem, setRestockItem] = useState(null);
+  const [restockQty, setRestockQty] = useState('');
+  const [restockBuyPrice, setRestockBuyPrice] = useState('');
+
+  useEffect(() => {
+    if (initialFilter) {
+      setFilter(initialFilter);
+      if (onClearInitialFilter) onClearInitialFilter();
+    }
+  }, [initialFilter, onClearInitialFilter]);
+
+  const counts = useMemo(() => {
+    const low = products.filter(
+      (p) => Number(p.stock_qty || 0) <= Number(p.min_stock_alert ?? 5)
+    ).length;
+    const expiry = products.filter((p) => {
+      if (!p.expiry_date) return false;
+      const d = daysUntil(p.expiry_date);
+      return d !== null && d <= 15;
+    }).length;
+    return { all: products.length, low, expiry };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (q && !p.name.toLowerCase().includes(q)) return false;
+      if (filter === 'low') {
+        return Number(p.stock_qty || 0) <= Number(p.min_stock_alert ?? 5);
+      }
+      if (filter === 'expiry') {
+        if (!p.expiry_date) return false;
+        const d = daysUntil(p.expiry_date);
+        return d !== null && d <= 15;
+      }
+      return true;
+    });
+  }, [products, search, filter]);
+
+  const openAdd = () => {
+    setForm(EMPTY_FORM);
+    setShowForm(true);
+  };
+
+  const openEdit = (p) => {
+    setForm({
+      id: p.id,
+      name: p.name,
+      unit: p.unit,
+      buying_price: String(p.buying_price ?? ''),
+      selling_price: String(p.selling_price ?? ''),
+      stock_qty: String(p.stock_qty ?? ''),
+      min_stock_alert: String(p.min_stock_alert ?? 5),
+      expiry_date: p.expiry_date || '',
+    });
+    setShowForm(true);
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim() || form.selling_price === '') return;
+    await onSaveProduct(form);
+    setShowForm(false);
+    setForm(EMPTY_FORM);
+  };
+
+  const handleRestockSubmit = async (e) => {
+    e.preventDefault();
+    const qty = parseFloat(restockQty);
+    if (!restockItem || Number.isNaN(qty) || qty <= 0) return;
+    await onRestockProduct(restockItem, qty, restockBuyPrice);
+    setRestockItem(null);
+    setRestockQty('');
+    setRestockBuyPrice('');
+  };
+
+  const handleDelete = async (p) => {
+    if (window.confirm(t('inventory.confirmDelete'))) {
+      await onDeleteProduct(p.id);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Header + Add */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg sm:text-xl font-extrabold text-stone-900 md:hidden">
+          {t('inventory.title')}
+        </h2>
+        <div className="hidden md:block" />
+        <button
+          type="button"
+          onClick={openAdd}
+          className="flex min-h-[42px] items-center gap-1.5 rounded-2xl bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-emerald-800 active:scale-95"
+        >
+          <Plus className="h-4 w-4" />
+          <span>{t('inventory.addProduct')}</span>
+        </button>
+      </div>
+
+      {/* Search & Filter Row */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="relative flex-1 md:max-w-md">
+          <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('inventory.searchPlaceholder')}
+            className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-10 pr-4 text-sm font-medium focus:border-emerald-600 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'all', label: t('inventory.filterAll', { count: counts.all }) },
+            { id: 'low', label: t('inventory.filterLow', { count: counts.low }) },
+            { id: 'expiry', label: t('inventory.filterExpiry', { count: counts.expiry }) },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                filter === tab.id
+                  ? tab.id === 'low'
+                    ? 'bg-red-600 text-white'
+                    : tab.id === 'expiry'
+                    ? 'bg-amber-500 text-amber-950'
+                    : 'bg-emerald-700 text-white'
+                  : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Product List */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {filteredProducts.length === 0 ? (
+          <div className="col-span-full rounded-2xl bg-white p-8 text-center text-xs text-stone-400 shadow-sm">
+            {t('inventory.noProducts')}
+          </div>
+        ) : (
+          filteredProducts.map((p) => {
+            const isLow = Number(p.stock_qty || 0) <= Number(p.min_stock_alert ?? 5);
+            const expDays = p.expiry_date ? daysUntil(p.expiry_date) : null;
+            const isExpiring = expDays !== null && expDays <= 15;
+
+            return (
+              <div key={p.id} className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-card">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-extrabold text-stone-900">{p.name}</h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                      <span>
+                        {t('inventory.buyPrice')}:{' '}
+                        <strong className="text-stone-700">{formatINR(p.buying_price)}</strong>
+                      </span>
+                      <span>•</span>
+                      <span>
+                        {t('inventory.sellPrice')}:{' '}
+                        <strong className="text-emerald-700">
+                          {formatINR(p.selling_price)}/{p.unit}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <span
+                      className={`inline-block rounded-xl px-2.5 py-1 text-xs font-extrabold ${
+                        isLow ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-800'
+                      }`}
+                    >
+                      {formatQty(p.stock_qty, p.unit)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Alert Badges */}
+                {(isLow || isExpiring) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {isLow && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                        <AlertTriangle className="h-3 w-3" />
+                        {t('inventory.lowBadge')}
+                      </span>
+                    )}
+                    {isExpiring && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                        <Clock className="h-3 w-3" />
+                        {expDays < 0
+                          ? t('inventory.expiredBadge')
+                          : t('inventory.expiringBadge', { days: expDays })}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRestockItem(p);
+                      setRestockQty('');
+                      setRestockBuyPrice(String(p.buying_price ?? ''));
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 active:scale-95"
+                  >
+                    <PackagePlus className="h-4 w-4" />
+                    <span>{t('inventory.restock')}</span>
+                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      className="flex h-8 items-center gap-1 rounded-lg bg-stone-100 px-2.5 text-xs font-semibold text-stone-700"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>{t('inventory.edit')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(p)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Add / Edit Product Modal */}
+      {showForm && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
+          <form
+            onSubmit={handleSave}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h3 className="text-base font-extrabold text-stone-900">
+                {form.id ? t('inventory.edit') : t('inventory.addProduct')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {t('inventory.productName')} *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder={t('inventory.productPlaceholder')}
+                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-medium"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.unit')}
+                  </label>
+                  <select
+                    value={form.unit}
+                    onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold"
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {t(`common.units.${u}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.stock')}
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    inputMode="decimal"
+                    value={form.stock_qty}
+                    onChange={(e) => setForm({ ...form, stock_qty: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.buyPrice')} (₹)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    value={form.buying_price}
+                    onChange={(e) => setForm({ ...form, buying_price: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.sellPrice')} (₹) *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    value={form.selling_price}
+                    onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.minAlert')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    inputMode="decimal"
+                    value={form.min_stock_alert}
+                    onChange={(e) => setForm({ ...form, min_stock_alert: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.expiryDate')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.expiry_date}
+                    onChange={(e) => setForm({ ...form, expiry_date: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
+            >
+              {t('inventory.saveProduct')}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Quick Restock Modal */}
+      {restockItem && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
+          <form
+            onSubmit={handleRestockSubmit}
+            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-stone-900">
+                  {t('inventory.restockTitle')}
+                </h3>
+                <p className="text-xs font-semibold text-emerald-700">{restockItem.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRestockItem(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {t('inventory.restockQty', { unit: restockItem.unit })}
+                </label>
+                <input
+                  required
+                  autoFocus
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  inputMode="decimal"
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(e.target.value)}
+                  className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {t('inventory.newBuyingPrice')}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  value={restockBuyPrice}
+                  onChange={(e) => setRestockBuyPrice(e.target.value)}
+                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-bold"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
+            >
+              {t('inventory.restock')}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

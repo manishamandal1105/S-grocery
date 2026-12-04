@@ -1,0 +1,52 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Home, ReceiptIndianRupee, BookOpenCheck, Package, Store } from 'lucide-react';
+
+export default function BottomNav({ activeTab, onNavigate }) {
+  const { t } = useTranslation();
+
+  const tabs = [
+    { id: 'dashboard', label: t('nav.home'), icon: Home },
+    { id: 'billing', label: t('nav.billing'), icon: ReceiptIndianRupee },
+    { id: 'khata', label: t('nav.baki'), icon: BookOpenCheck },
+    { id: 'inventory', label: t('nav.stock'), icon: Package },
+    { id: 'mahajan', label: t('nav.more'), icon: Store },
+  ];
+
+  return (
+    <nav
+      aria-label="Primary Navigation"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-md shadow-nav safe-bottom md:hidden"
+    >
+      <div className="mx-auto grid max-w-md grid-cols-5">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive =
+            activeTab === tab.id || (tab.id === 'mahajan' && activeTab === 'reports');
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onNavigate(tab.id)}
+              className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors active:scale-95 ${
+                isActive
+                  ? 'text-emerald-700 font-bold'
+                  : 'text-stone-500 hover:text-stone-800 font-medium'
+              }`}
+            >
+              <div
+                className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors ${
+                  isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-transparent'
+                }`}
+              >
+                <Icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 2} />
+              </div>
+              <span className="text-[11px] leading-tight truncate max-w-full">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
