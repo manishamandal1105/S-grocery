@@ -1,8 +1,24 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { db } from './lib/db';
 import { applyTheme, getSavedTheme } from './lib/theme';
+import {
+  buildShopNotifications,
+  getReadNotificationIds,
+  saveReadNotificationIds,
+  hasAlreadyBrowserNotified,
+  markBrowserNotified,
+  showInstantBrowserNotification,
+} from './utils/notifications';
+import {
+  isWebPushSupported,
+  getNotificationPermission,
+  getCurrentPushSubscription,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+  triggerTestNotification,
+} from './lib/pushService';
 import {
   syncFromCloud,
   loadShopBundle,
@@ -23,6 +39,7 @@ import { initSyncListeners, subscribeSync, processSyncQueue } from './lib/syncEn
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import BottomNav from './components/BottomNav';
+import NotificationPanel from './components/NotificationPanel';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
 import Billing from './pages/Billing';
@@ -50,6 +67,17 @@ export default function App() {
   };
   const [inventoryAddBarcode, setInventoryAddBarcode] = useState('');
   const [billingInitialMode, setBillingInitialMode] = useState(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [readNotificationIds, setReadNotificationIds] = useState(() =>
+    getReadNotificationIds()
+  );
+  const [pushSupported] = useState(() => isWebPushSupported());
+  const [notificationPermission, setNotificationPermission] = useState(() =>
+    getNotificationPermission()
+  );
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState('');
 
   const [syncState, setSyncState] = useState({
     online: typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -71,6 +99,120 @@ export default function App() {
 
   const shopId = user?.id || null;
   const contextRef = useRef({ shopId: null, onSynced: null });
+
+  const notifications = useMemo(
+    () =>
+      buildShopNotifications({
+        products: bundle.products,
+        customers: bundle.customers,
+        syncState,
+        t,
+      }),
+    [bundle.products, bundle.customers, syncState, t]
+  );
+
+  const unreadNotifications = useMemo(
+    () => notifications.filter((n) => !readNotificationIds.has(n.id)).length,
+    [notifications, readNotificationIds]
+  );
+
+  // Sync Web Push subscription status when logged in
+  useEffect(() => {
+    if (!user) return;
+    getCurrentPushSubscription().then((sub) => {
+      setPushSubscribed(Boolean(sub));
+      setNotificationPermission(getNotificationPermission());
+    });
+  }, [user]);
+
+  // Fire instant browser alert once per session when new unread critical/warning alerts appear
+  useEffect(() => {
+    if (!user || notificationPermission !== 'granted' || notifications.length === 0) return;
+    const freshCritical = notifications.filter(
+      (n) =>
+        (n.severity === 'critical' || n.severity === 'warning') &&
+        !readNotificationIds.has(n.id) &&
+        !hasAlreadyBrowserNotified(n.id)
+    );
+    if (freshCritical.length === 0) return;
+
+    markBrowserNotified(freshCritical.map((n) => n.id));
+    const first = freshCritical[0];
+    const bodyText =
+      freshCritical.length === 1
+        ? `${first.title}: ${first.body}`
+        : `${first.title}: ${first.body} (+${freshCritical.length - 1} more)`;
+    showInstantBrowserNotification({
+      title: bundle.shop?.shop_name || t('app.name'),
+      body: bodyText,
+      tag: 'gramin-instant-alerts',
+    });
+  }, [user, notificationPermission, notifications, readNotificationIds, bundle.shop?.shop_name, t]);
+
+  const handleMarkAllRead = () => {
+    const next = new Set(readNotificationIds);
+    notifications.forEach((n) => next.add(n.id));
+    setReadNotificationIds(next);
+    saveReadNotificationIds(next);
+  };
+
+  const handleSelectNotification = (item) => {
+    const next = new Set(readNotificationIds);
+    next.add(item.id);
+    setReadNotificationIds(next);
+    saveReadNotificationIds(next);
+    setNotificationsOpen(false);
+    if (item.targetTab === 'sync') {
+      handleSyncNow();
+      return;
+    }
+    handleNavigate(
+      item.targetTab,
+      item.targetFilter ? { filter: item.targetFilter } : {}
+    );
+  };
+
+  const handleEnablePush = async () => {
+    setPushBusy(true);
+    setPushFeedback('');
+    try {
+      const res = await subscribeToWebPush(shopId);
+      setNotificationPermission(getNotificationPermission());
+      setPushSubscribed(res.mode === 'web_push');
+      setPushFeedback(t('notifications.pushEnabledSuccess'));
+    } catch (err) {
+      setNotificationPermission(getNotificationPermission());
+      setPushFeedback(err?.message || t('notifications.permissionBlocked'));
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleDisablePush = async () => {
+    setPushBusy(true);
+    setPushFeedback('');
+    try {
+      await unsubscribeFromWebPush(shopId);
+      setPushSubscribed(false);
+      setPushFeedback(t('notifications.pushDisabledSuccess'));
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleTestPush = async () => {
+    setPushBusy(true);
+    setPushFeedback('');
+    try {
+      await triggerTestNotification({
+        title: bundle.shop?.shop_name || t('app.name'),
+        body: t('notifications.pushEnabledSuccess'),
+      });
+      setPushFeedback(t('notifications.testSent'));
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const refreshLocal = useCallback(async (targetShopId) => {
     if (!targetShopId) return;
@@ -248,7 +390,12 @@ export default function App() {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           onSyncNow={handleSyncNow}
-          onOpenReports={() => handleNavigate('reports')}
+          unreadNotifications={unreadNotifications}
+          notificationsOpen={notificationsOpen}
+          onToggleNotifications={() => {
+            setPushFeedback('');
+            setNotificationsOpen((prev) => !prev);
+          }}
           onOpenSettings={() => handleNavigate('settings')}
           onQuickNewBill={() => handleNavigate('billing')}
         />
@@ -382,6 +529,24 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <NotificationPanel
+        isOpen={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+        notifications={notifications}
+        readIds={readNotificationIds}
+        unreadCount={unreadNotifications}
+        onMarkAllRead={handleMarkAllRead}
+        onSelectNotification={handleSelectNotification}
+        pushSupported={pushSupported}
+        permission={notificationPermission}
+        pushSubscribed={pushSubscribed}
+        pushBusy={pushBusy}
+        pushFeedback={pushFeedback}
+        onEnablePush={handleEnablePush}
+        onDisablePush={handleDisablePush}
+        onTestPush={handleTestPush}
+      />
 
       <BottomNav activeTab={activeTab} onNavigate={(tab) => handleNavigate(tab)} />
     </div>

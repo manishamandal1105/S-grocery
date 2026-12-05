@@ -1,0 +1,182 @@
+import { apiRequest, isApiConfigured } from './apiClient';
+import { supabase, isSupabaseConfigured } from './supabase';
+import { showInstantBrowserNotification } from '../utils/notifications';
+
+export function isWebPushSupported() {
+  return (
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window
+  );
+}
+
+export function getNotificationPermission() {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported';
+  }
+  return Notification.permission;
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function arrayBufferToBase64Url(buffer) {
+  if (!buffer) return '';
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function resolveVapidPublicKey() {
+  const envKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim();
+  if (envKey) return envKey;
+
+  if (isApiConfigured) {
+    try {
+      const res = await apiRequest('GET', '/api/notifications/vapid-public-key');
+      if (res?.public_key) return String(res.public_key).trim();
+    } catch {
+      // ignore backend fallback error
+    }
+  }
+  return '';
+}
+
+export async function getCurrentPushSubscription() {
+  if (!isWebPushSupported()) return null;
+  try {
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
+    if (!reg?.pushManager) return null;
+    return await reg.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
+export async function subscribeToWebPush(shopId) {
+  if (!isWebPushSupported()) {
+    throw new Error('Web Push is not supported in this browser.');
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    throw new Error('Notification permission denied.');
+  }
+
+  const vapidPublicKey = await resolveVapidPublicKey();
+  const reg = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
+  ]);
+
+  // If SW + VAPID key available, subscribe to real background Web Push
+  if (reg?.pushManager && vapidPublicKey) {
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+    }
+
+    const endpoint = sub.endpoint;
+    const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
+    const auth = arrayBufferToBase64Url(sub.getKey('auth'));
+    const payload = {
+      endpoint,
+      p256dh,
+      auth,
+      user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+    };
+
+    if (isApiConfigured) {
+      try {
+        await apiRequest('POST', '/api/notifications/subscribe', payload);
+      } catch {
+        // fall through to direct Supabase upsert
+      }
+    }
+
+    if (isSupabaseConfigured && supabase && shopId) {
+      try {
+        await supabase.from('push_subscriptions').upsert(
+          {
+            shop_id: shopId,
+            endpoint,
+            p256dh,
+            auth,
+            user_agent: payload.user_agent.slice(0, 240),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'endpoint' }
+        );
+      } catch {
+        // ignore if SQL migration not run yet
+      }
+    }
+
+    return { subscribed: true, mode: 'web_push', endpoint };
+  }
+
+  return { subscribed: true, mode: 'browser_only', endpoint: null };
+}
+
+export async function unsubscribeFromWebPush(shopId) {
+  const sub = await getCurrentPushSubscription();
+  if (!sub) return;
+  const endpoint = sub.endpoint;
+  try {
+    await sub.unsubscribe();
+  } catch {
+    // ignore unsubscribe failure
+  }
+
+  if (isApiConfigured) {
+    try {
+      await apiRequest('POST', '/api/notifications/unsubscribe', { endpoint });
+    } catch {
+      // ignore
+    }
+  }
+  if (isSupabaseConfigured && supabase && shopId) {
+    try {
+      await supabase
+        .from('push_subscriptions')
+        .delete()
+        .eq('endpoint', endpoint)
+        .eq('shop_id', shopId);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function triggerTestNotification({ title, body }) {
+  if (isApiConfigured) {
+    try {
+      const res = await apiRequest('POST', '/api/notifications/test', { title, body });
+      if (res?.sent > 0) {
+        return { via: 'web_push', sent: res.sent };
+      }
+    } catch {
+      // fall through to instant local notification
+    }
+  }
+  const shown = await showInstantBrowserNotification({ title, body, tag: 'gramin-test' });
+  return { via: shown ? 'browser' : 'none', sent: shown ? 1 : 0 };
+}

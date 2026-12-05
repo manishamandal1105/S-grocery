@@ -4,7 +4,7 @@ import {
   Wifi,
   WifiOff,
   RefreshCw,
-  BarChart3,
+  Bell,
   Settings,
   Store,
   PlusCircle,
@@ -21,7 +21,9 @@ export default function TopBar({
   theme = 'light',
   onToggleTheme,
   onSyncNow,
-  onOpenReports,
+  unreadNotifications = 0,
+  notificationsOpen = false,
+  onToggleNotifications,
   onOpenSettings,
   onQuickNewBill,
 }) {
@@ -161,18 +163,24 @@ export default function TopBar({
             <span>{activeLangObj.shortLabel}</span>
           </button>
 
-          {/* Mobile Profit & Loss Shortcut */}
+          {/* In-App Notification Bell (Mobile & Desktop) */}
           <button
             type="button"
-            onClick={onOpenReports}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-white/20 active:scale-95 md:hidden ${
-              activeTab === 'reports'
-                ? 'bg-amber-400 text-amber-950'
-                : 'bg-emerald-700/80 text-white'
+            onClick={onToggleNotifications}
+            aria-label={t('notifications.title')}
+            title={t('notifications.title')}
+            className={`relative flex h-8 w-8 items-center justify-center rounded-lg ring-1 active:scale-95 ${
+              notificationsOpen
+                ? 'bg-amber-400 text-amber-950 ring-amber-300'
+                : 'bg-emerald-700/80 text-white ring-white/20 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:bg-white/10 dark:ring-white/15 dark:md:bg-white/10 dark:md:text-stone-100 dark:md:ring-white/15'
             }`}
-            aria-label={t('nav.reports')}
           >
-            <BarChart3 className="h-4 w-4" />
+            <Bell className="h-4 w-4" />
+            {unreadNotifications > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-emerald-800 md:ring-white dark:ring-stone-950">
+                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+              </span>
+            )}
           </button>
 
           {/* Mobile Shop Settings Shortcut */}

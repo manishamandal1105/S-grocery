@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
-from .routers import bills, customers, mahajan, products, reports, shop, sync
+from .routers import bills, customers, mahajan, notifications, products, reports, shop, sync
 
 app = FastAPI(
     title="Gramin Dokan API",
@@ -24,6 +24,7 @@ app.include_router(bills.router)
 app.include_router(mahajan.router)
 app.include_router(reports.router)
 app.include_router(sync.router)
+app.include_router(notifications.router)
 
 
 @app.get("/", tags=["Health"])
