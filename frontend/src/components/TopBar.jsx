@@ -48,7 +48,7 @@ export default function TopBar({
   };
 
   return (
-    <header className="sticky top-0 z-20 border-b border-emerald-900/10 bg-emerald-800 md:bg-white text-white md:text-stone-900 shadow-sm">
+    <header className="sticky top-0 z-20 border-b border-emerald-900/10 bg-emerald-800 md:bg-white dark:border-white/10 dark:bg-emerald-950/75 dark:md:bg-stone-950/65 text-white md:text-stone-900 dark:md:text-stone-100 backdrop-blur-xl shadow-sm">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3.5 py-2.5 sm:px-6 lg:px-8">
         {/* Mobile Brand */}
         <div className="flex min-w-0 items-center gap-2 md:hidden">
@@ -75,7 +75,7 @@ export default function TopBar({
 
         {/* Desktop Page Title */}
         <div className="hidden md:flex items-center gap-3">
-          <h2 className="text-lg font-extrabold text-stone-900">
+          <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
             {pageTitles[activeTab] || t('app.name')}
           </h2>
           {shop?.upi_id && (
@@ -109,7 +109,7 @@ export default function TopBar({
                 ? 'bg-red-500 text-white'
                 : syncState.pendingCount > 0
                 ? 'bg-amber-400 text-amber-950'
-                : 'bg-emerald-700/90 text-emerald-50 md:bg-emerald-50 md:text-emerald-800 md:ring-1 md:ring-emerald-200'
+                : 'bg-emerald-700/90 text-emerald-50 md:bg-emerald-50 md:text-emerald-800 md:ring-1 md:ring-emerald-200 dark:bg-white/10 dark:text-emerald-200 dark:md:bg-emerald-500/15 dark:md:text-emerald-300 dark:md:ring-emerald-400/25'
             }`}
           >
             {syncState.syncing ? (
@@ -141,7 +141,7 @@ export default function TopBar({
             onClick={onToggleTheme}
             title={theme === 'dark' ? t('app.lightMode') : t('app.darkMode')}
             aria-label={t('app.themeLabel')}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700/80 text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:md:bg-stone-800 dark:md:text-amber-300 dark:md:ring-stone-700"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700/80 text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:bg-white/10 dark:ring-white/15 dark:md:bg-white/10 dark:md:text-amber-300 dark:md:ring-white/15"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-amber-300" />
@@ -155,7 +155,7 @@ export default function TopBar({
             type="button"
             onClick={cycleLanguage}
             title={t('app.languageLabel')}
-            className="flex h-8 items-center gap-1 rounded-lg bg-emerald-700/80 px-2 text-[11px] font-bold text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:md:bg-stone-800 dark:md:text-stone-100 dark:md:ring-stone-700"
+            className="flex h-8 items-center gap-1 rounded-lg bg-emerald-700/80 px-2 text-[11px] font-bold text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:bg-white/10 dark:ring-white/15 dark:md:bg-white/10 dark:md:text-stone-100 dark:md:ring-white/15"
           >
             <Languages className="h-3.5 w-3.5 shrink-0" />
             <span>{activeLangObj.shortLabel}</span>

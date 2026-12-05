@@ -230,7 +230,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-100">
+    <div className="min-h-screen bg-stone-100 dark:bg-transparent">
       <Sidebar
         shop={bundle.shop}
         activeTab={activeTab}

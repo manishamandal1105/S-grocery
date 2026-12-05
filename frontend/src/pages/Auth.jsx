@@ -90,7 +90,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
 
   if (mode === 'setup' && user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4 py-8">
+      <div className="flex min-h-screen items-center justify-center bg-stone-100 dark:bg-transparent px-4 py-8">
         <div className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-card">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
             <Store className="h-6 w-6" />
@@ -174,7 +174,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-900 via-emerald-800 to-stone-900 px-4 py-8">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-900 via-emerald-800 to-stone-900 dark:from-stone-950 dark:via-emerald-950 dark:to-black px-4 py-8">
       <div className="w-full max-w-md">
         {/* Header Bar */}
         <div className="flex items-center justify-center gap-3 text-white">

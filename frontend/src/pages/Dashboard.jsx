@@ -65,7 +65,7 @@ export default function Dashboard({
       {/* Left Column on Desktop */}
       <div className="space-y-4 lg:col-span-7 lg:space-y-5">
         {/* Today's Summary Strip */}
-        <section className="rounded-3xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-emerald-900 p-4 sm:p-6 text-white shadow-card">
+        <section className="rounded-3xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-emerald-900 dark:from-emerald-950/85 dark:via-emerald-900/75 dark:to-teal-950/85 dark:backdrop-blur-xl dark:ring-1 dark:ring-emerald-400/20 p-4 sm:p-6 text-white shadow-card">
           <div className="flex items-start justify-between">
             <div>
               <p className="text-xs sm:text-sm font-medium text-emerald-100">
