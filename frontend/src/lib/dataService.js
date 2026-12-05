@@ -3,6 +3,10 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { apiRequest, isApiConfigured } from './apiClient';
 import { enqueueSync, executeRemoteAction, processSyncQueue } from './syncEngine';
 import { todayISO } from '../utils/formatters';
+import {
+  STARTER_MASTER_PRODUCTS,
+  searchStarterCatalog,
+} from '../data/masterCatalog';
 
 function uuid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -261,6 +265,13 @@ export async function upsertProduct(shopId, data) {
   };
   await db.products.put(record);
   await runOrQueue('UPSERT_PRODUCT', record, shopId);
+  // Crowdsource into local & shared master catalog without blocking shop save
+  saveMasterProductCache({
+    name: record.name,
+    barcode: record.barcode,
+    unit: record.unit,
+    image_url: record.image_url,
+  });
   return record;
 }
 
@@ -558,9 +569,236 @@ export async function addExpense({ shopId, title, amount, expenseDate }) {
   return record;
 }
 
+function normalizeMasterKey(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+async function saveMasterProductCache({ name, barcode, brand, unit, image_url }) {
+  const cleanName = String(name || '').trim();
+  if (cleanName.length < 2) return;
+  const cleanBarcode = String(barcode || '').trim() || null;
+  const masterId = cleanBarcode
+    ? `barcode:${cleanBarcode}`
+    : `name:${normalizeMasterKey(cleanName)}`;
+
+  const entry = {
+    id: masterId,
+    name: cleanName,
+    barcode: cleanBarcode,
+    brand: String(brand || '').trim() || '',
+    unit: unit || 'pkt',
+    image_url: String(image_url || '').trim() || null,
+  };
+
+  try {
+    await db.master_products.put(entry);
+  } catch {
+    // ignore local IndexedDB cache error
+  }
+
+  if (!canSyncOnline()) return;
+  try {
+    if (cleanBarcode) {
+      await supabase.from('master_products').upsert(
+        {
+          name: cleanName,
+          barcode: cleanBarcode,
+          brand: entry.brand || null,
+          unit: entry.unit,
+          image_url: entry.image_url,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'barcode' }
+      );
+    } else {
+      const { data: existing } = await supabase
+        .from('master_products')
+        .select('id')
+        .ilike('name', cleanName)
+        .limit(1);
+      if (!existing || existing.length === 0) {
+        await supabase.from('master_products').insert({
+          name: cleanName,
+          brand: entry.brand || null,
+          unit: entry.unit,
+          image_url: entry.image_url,
+        });
+      }
+    }
+  } catch {
+    // non-fatal if master_products migration is not yet applied
+  }
+}
+
+export async function searchLocalCatalogSuggestions(
+  query,
+  { shopProducts = [], limit = 10 } = {}
+) {
+  const q = normalizeMasterKey(query);
+  if (q.length < 2) return [];
+
+  let localMaster = [];
+  try {
+    const allLocal = await db.master_products.toArray();
+    localMaster = allLocal
+      .filter((m) => normalizeMasterKey(m.name).includes(q))
+      .map((m) => ({
+        name: m.name,
+        barcode: m.barcode || '',
+        brand: m.brand || '',
+        unit: m.unit || 'pkt',
+        image_url: m.image_url || null,
+        source: 'master_catalog',
+      }));
+  } catch {
+    localMaster = [];
+  }
+
+  const starterHits = searchStarterCatalog(q, limit);
+  const shopHits = (shopProducts || [])
+    .filter((p) => normalizeMasterKey(p.name).includes(q))
+    .slice(0, 4)
+    .map((p) => ({
+      name: p.name,
+      barcode: p.barcode || '',
+      brand: '',
+      unit: p.unit || 'pcs',
+      image_url: p.image_url || null,
+      source: 'shop_existing',
+    }));
+
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...localMaster, ...starterHits, ...shopHits]) {
+    const key = normalizeMasterKey(item.name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+    if (merged.length >= limit) break;
+  }
+  return merged;
+}
+
+export async function searchOnlineCatalogSuggestions(query, limit = 8) {
+  const cleanQ = String(query || '').trim();
+  if (cleanQ.length < 2 || typeof navigator === 'undefined' || !navigator.onLine) {
+    return [];
+  }
+
+  if (isApiConfigured) {
+    try {
+      const data = await apiRequest(
+        'GET',
+        `/api/products/catalog/search?q=${encodeURIComponent(cleanQ)}`
+      );
+      if (Array.isArray(data?.items)) {
+        return data.items.slice(0, limit);
+      }
+    } catch {
+      // fall through to direct Supabase / OpenFoodFacts
+    }
+  }
+
+  const results = [];
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase
+        .from('master_products')
+        .select('name,barcode,brand,unit,image_url')
+        .ilike('name', `%${cleanQ}%`)
+        .order('name', { ascending: true })
+        .limit(8);
+      if (Array.isArray(data)) {
+        data.forEach((r) => {
+          results.push({
+            name: r.name,
+            barcode: r.barcode || '',
+            brand: r.brand || '',
+            unit: r.unit || 'pkt',
+            image_url: r.image_url || null,
+            source: 'master_catalog',
+          });
+        });
+      }
+    } catch {
+      // ignore if table not present
+    }
+  }
+
+  if (cleanQ.length >= 3 && results.length < limit) {
+    try {
+      const resp = await fetch(
+        `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+          cleanQ
+        )}&search_simple=1&action=process&json=1&page_size=6&fields=code,product_name,product_name_en,brands,quantity,image_front_small_url`
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        for (const prod of data?.products || []) {
+          const raw = (prod.product_name || prod.product_name_en || '').trim();
+          const brand = (prod.brands || '').split(',')[0].trim();
+          const qty = (prod.quantity || '').trim();
+          const parts = [];
+          if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
+          if (raw) parts.push(raw);
+          if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
+          const fullName = parts.join(' ').trim();
+          if (fullName) {
+            results.push({
+              name: fullName,
+              barcode: String(prod.code || '').trim(),
+              brand,
+              unit: 'pkt',
+              image_url: (prod.image_front_small_url || '').trim() || null,
+              source: 'openfoodfacts_in',
+            });
+          }
+        }
+      }
+    } catch {
+      // ignore network failure
+    }
+  }
+
+  return results.slice(0, limit);
+}
+
 export async function lookupBarcodeProduct(barcode) {
   const clean = String(barcode || '').trim();
   if (!clean) return { found: false, name: '' };
+
+  // 1. Check local Dexie master cache & built-in starter catalog first (instant & offline)
+  try {
+    const localHit = await db.master_products.where('barcode').equals(clean).first();
+    if (localHit?.name) {
+      return {
+        barcode: clean,
+        found: true,
+        partial: false,
+        name: localHit.name,
+        brand: localHit.brand || '',
+        unit: localHit.unit || 'pkt',
+        image_url: localHit.image_url || null,
+        source: 'master_catalog',
+      };
+    }
+  } catch {
+    // ignore local read error
+  }
+
+  const starterHit = STARTER_MASTER_PRODUCTS.find((p) => p.barcode === clean);
+  if (starterHit) {
+    return {
+      barcode: clean,
+      found: true,
+      partial: false,
+      name: starterHit.name,
+      brand: starterHit.brand || '',
+      unit: starterHit.unit || 'pkt',
+      image_url: starterHit.image_url || null,
+      source: 'starter_catalog',
+    };
+  }
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { found: false, name: '', source: 'offline' };
@@ -568,9 +806,44 @@ export async function lookupBarcodeProduct(barcode) {
 
   if (isApiConfigured) {
     try {
-      return await apiRequest('GET', `/api/products/lookup/${encodeURIComponent(clean)}`);
+      const apiRes = await apiRequest('GET', `/api/products/lookup/${encodeURIComponent(clean)}`);
+      if (apiRes?.found && apiRes?.name) {
+        saveMasterProductCache({
+          name: apiRes.name,
+          barcode: clean,
+          brand: apiRes.brand,
+          unit: apiRes.unit || 'pkt',
+          image_url: apiRes.image_url,
+        });
+      }
+      return apiRes;
     } catch {
-      // Fall through to public OpenFoodFacts lookup
+      // Fall through to Supabase / public OpenFoodFacts lookup
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase
+        .from('master_products')
+        .select('name,barcode,brand,unit,image_url')
+        .eq('barcode', clean)
+        .limit(1);
+      if (data && data[0]?.name) {
+        saveMasterProductCache({ ...data[0], barcode: clean });
+        return {
+          barcode: clean,
+          found: true,
+          partial: false,
+          name: data[0].name,
+          brand: data[0].brand || '',
+          unit: data[0].unit || 'pkt',
+          image_url: data[0].image_url || null,
+          source: 'master_catalog',
+        };
+      }
+    } catch {
+      // continue to OpenFoodFacts
     }
   }
 
@@ -594,14 +867,20 @@ export async function lookupBarcodeProduct(barcode) {
           if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
           const fullName = parts.join(' ').trim();
           if (fullName) {
-            return {
+            const result = {
               barcode: clean,
               found: Boolean(raw),
               partial: !raw,
               name: fullName,
+              brand,
+              unit: 'pkt',
               image_url,
               source: domain,
             };
+            if (result.found) {
+              saveMasterProductCache(result);
+            }
+            return result;
           }
         }
       }

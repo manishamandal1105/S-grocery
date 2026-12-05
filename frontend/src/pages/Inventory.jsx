@@ -12,6 +12,8 @@ import {
   Camera,
   Package,
   AlertCircle,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import {
@@ -19,7 +21,11 @@ import {
   VoiceSearchBanner,
 } from '../components/SearchInputWithVoice';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
-import { lookupBarcodeProduct } from '../lib/dataService';
+import {
+  lookupBarcodeProduct,
+  searchLocalCatalogSuggestions,
+  searchOnlineCatalogSuggestions,
+} from '../lib/dataService';
 import { uploadImageToBucket } from '../utils/imageUpload';
 import { formatINR, formatQty, daysUntil } from '../utils/formatters';
 
@@ -61,6 +67,17 @@ export default function Inventory({
   const [barcodeLookupStatus, setBarcodeLookupStatus] = useState(''); // '' | 'loading' | 'found' | 'hint' | 'not_found'
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [catalogSuggestions, setCatalogSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [searchingCatalog, setSearchingCatalog] = useState(false);
+  const [catalogAutoFilled, setCatalogAutoFilled] = useState(false);
+  const nameVoice = useVoiceSearch({
+    onResult: (spoken) => {
+      setForm((prev) => ({ ...prev, name: spoken }));
+      setCatalogAutoFilled(false);
+      setShowSuggestions(spoken.trim().length >= 2);
+    },
+  });
 
   // Restock Modal
   const [restockItem, setRestockItem] = useState(null);
@@ -89,12 +106,68 @@ export default function Inventory({
         ...prev,
         name: prev.name.trim() ? prev.name : res.name || '',
         image_url: prev.image_url ? prev.image_url : res.image_url || '',
+        unit:
+          !prev.id && res.unit && UNITS.includes(res.unit)
+            ? res.unit
+            : prev.unit,
       }));
+      setShowSuggestions(false);
       setBarcodeLookupStatus(res.found ? 'found' : res.name ? 'hint' : 'not_found');
     } else {
       setBarcodeLookupStatus('not_found');
     }
   };
+
+  useEffect(() => {
+    const query = form.name.trim();
+    if (!showForm || !showSuggestions || query.length < 2) {
+      setCatalogSuggestions([]);
+      setSearchingCatalog(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    searchLocalCatalogSuggestions(query, {
+      shopProducts: products,
+      limit: 8,
+    }).then((localItems) => {
+      if (!cancelled) {
+        setCatalogSuggestions(localItems);
+      }
+    });
+
+    setSearchingCatalog(true);
+    const timer = setTimeout(async () => {
+      try {
+        const [localItems, onlineItems] = await Promise.all([
+          searchLocalCatalogSuggestions(query, {
+            shopProducts: products,
+            limit: 8,
+          }),
+          searchOnlineCatalogSuggestions(query, 6),
+        ]);
+        if (cancelled) return;
+        const seen = new Set();
+        const merged = [];
+        for (const item of [...localItems, ...onlineItems]) {
+          const key = item.name.trim().toLowerCase();
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          merged.push(item);
+          if (merged.length >= 10) break;
+        }
+        setCatalogSuggestions(merged);
+      } finally {
+        if (!cancelled) setSearchingCatalog(false);
+      }
+    }, 260);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [form.name, showForm, showSuggestions, products]);
 
   useEffect(() => {
     if (initialFilter) {
@@ -148,12 +221,18 @@ export default function Inventory({
     setForm(EMPTY_FORM);
     setBarcodeLookupStatus('');
     setUploadError('');
+    setCatalogSuggestions([]);
+    setShowSuggestions(false);
+    setCatalogAutoFilled(false);
     setShowForm(true);
   };
 
   const openEdit = (p) => {
     setBarcodeLookupStatus('');
     setUploadError('');
+    setCatalogSuggestions([]);
+    setShowSuggestions(false);
+    setCatalogAutoFilled(false);
     setForm({
       id: p.id,
       name: p.name,
@@ -456,14 +535,150 @@ export default function Inventory({
                 <label className="mb-1 block text-xs font-bold text-stone-600">
                   {t('inventory.productName')} *
                 </label>
-                <input
-                  required
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder={t('inventory.productPlaceholder')}
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-medium"
-                />
+                <div className="relative">
+                  <input
+                    required
+                    type="text"
+                    value={form.name}
+                    onFocus={() => {
+                      if (form.name.trim().length >= 2) setShowSuggestions(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, name: val });
+                      setCatalogAutoFilled(false);
+                      setShowSuggestions(val.trim().length >= 2);
+                    }}
+                    placeholder={t('inventory.productPlaceholder')}
+                    className="w-full rounded-xl border border-stone-300 py-2.5 pl-3.5 pr-11 text-sm font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={nameVoice.handleVoiceSearch}
+                    title={t('billing.voiceSearch')}
+                    aria-label={t('billing.voiceSearch')}
+                    className={`absolute right-2 top-1.5 flex h-8 w-8 items-center justify-center rounded-lg transition active:scale-95 ${
+                      nameVoice.isListening
+                        ? 'animate-pulse bg-red-100 text-red-600 ring-2 ring-red-300'
+                        : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {nameVoice.isListening ? (
+                      <MicOff className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+
+                {nameVoice.isListening && (
+                  <p className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+                    <Mic className="h-3.5 w-3.5 animate-pulse text-red-500" />
+                    <span>{t('billing.voiceListening')}</span>
+                  </p>
+                )}
+
+                {showSuggestions &&
+                  (catalogSuggestions.length > 0 || searchingCatalog) && (
+                    <div className="mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-stone-200 bg-white shadow-card">
+                      <div className="flex items-center justify-between border-b border-stone-100 px-3 py-1.5">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                          {t('inventory.catalogSuggestions')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowSuggestions(false)}
+                          className="rounded-full p-0.5 text-stone-400 hover:bg-stone-100"
+                          aria-label="Close suggestions"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="divide-y divide-stone-100">
+                        {catalogSuggestions.map((item) => {
+                          const sourceTag =
+                            item.source === 'starter_catalog'
+                              ? t('inventory.catalogStarterTag')
+                              : item.source === 'openfoodfacts_in'
+                              ? t('inventory.catalogOnlineTag')
+                              : t('inventory.catalogSharedTag');
+
+                          return (
+                            <button
+                              key={`${item.name}-${item.barcode || item.source}`}
+                              type="button"
+                              onClick={() => {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  name: item.name,
+                                  unit: UNITS.includes(item.unit)
+                                    ? item.unit
+                                    : prev.unit,
+                                  barcode: prev.barcode.trim()
+                                    ? prev.barcode
+                                    : item.barcode || '',
+                                  image_url: prev.image_url
+                                    ? prev.image_url
+                                    : item.image_url || '',
+                                }));
+                                setCatalogAutoFilled(true);
+                                setShowSuggestions(false);
+                              }}
+                              className="flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left transition hover:bg-emerald-50"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 ring-1 ring-stone-200">
+                                  {item.image_url ? (
+                                    <img
+                                      src={item.image_url}
+                                      alt={item.name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <Package className="h-4 w-4 text-stone-400" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-bold text-stone-900">
+                                    {item.name}
+                                  </p>
+                                  <p className="truncate text-[10px] text-stone-500">
+                                    {sourceTag}
+                                    {item.barcode ? ` • ${item.barcode}` : ''}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="shrink-0 rounded-lg bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                                {item.unit || 'pkt'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {searchingCatalog && (
+                        <p className="border-t border-stone-100 px-3 py-1.5 text-[11px] font-semibold text-emerald-700">
+                          {t('inventory.catalogSearching')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                {catalogAutoFilled && (
+                  <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                    ✓ {t('inventory.catalogAutoFilled')}
+                  </p>
+                )}
+
+                {!catalogAutoFilled &&
+                  !form.id &&
+                  form.name.trim().length >= 2 &&
+                  !searchingCatalog && (
+                    <p className="mt-1 text-[10px] text-stone-400">
+                      {t('inventory.catalogCustomHint')}
+                    </p>
+                  )}
               </div>
 
               <div>

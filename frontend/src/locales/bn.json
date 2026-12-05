@@ -212,7 +212,14 @@
     "barcodeAutoFilled": "ডাটাবেস থেকে জিনিসের নাম পাওয়া গেছে",
     "barcodeBrandHint": "ব্র্যান্ড পাওয়া গেছে — বাকি নামটি লিখে দিন",
     "barcodeNotInPublicDb": "বারকোড সেভ হয়েছে। নামটি একবার লিখে দিন।",
-    "productImage": "জিনিসের ছবি (ঐচ্ছিক)"
+    "productImage": "জিনিসের ছবি (ঐচ্ছিক)",
+    "catalogSuggestions": "সাজেশন তালিকা (ট্যাপ করলেই অটো-ফিল হবে)",
+    "catalogSearching": "প্রোডাক্ট ডাটাবেসে খোঁজা হচ্ছে...",
+    "catalogAutoFilled": "ডাটাবেস থেকে নাম ও একক (Unit) অটো-ফিল হয়েছে",
+    "catalogStarterTag": "কিরানা ডাটাবেস",
+    "catalogSharedTag": "শেয়ার্ড ডাটাবেস",
+    "catalogOnlineTag": "অনলাইন ডাটাবেস",
+    "catalogCustomHint": "তালিকায় না থাকলে নিজের মতো নাম লিখে সেভ করুন।"
   },
   "mahajan": {
     "tabMahajan": "মহাজন খাতা",

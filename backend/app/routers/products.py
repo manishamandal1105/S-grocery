@@ -2,7 +2,7 @@ import asyncio
 from datetime import datetime, timezone
 from typing import Any
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from ..auth import AuthenticatedUser, get_current_user
 from ..gs1_india import gs1_brand_for
 from ..schemas import ProductUpsert
@@ -105,12 +105,191 @@ async def _fetch_upcitemdb(client: httpx.AsyncClient, barcode: str) -> dict[str,
     return None
 
 
+async def _lookup_master_products_by_barcode(token: str, candidates: list[str]) -> dict[str, Any] | None:
+    if not candidates:
+        return None
+    try:
+        rows = await supabase_rest(
+            "GET",
+            "master_products",
+            token,
+            params={
+                "barcode": f"in.({','.join(candidates)})",
+                "select": "name,barcode,brand,unit,image_url",
+                "limit": "1",
+            },
+        )
+        if rows:
+            row = rows[0]
+            return {
+                "found": True,
+                "partial": False,
+                "name": row.get("name") or "",
+                "brand": row.get("brand") or "",
+                "unit": row.get("unit") or "pkt",
+                "image_url": row.get("image_url") or None,
+                "source": "master_catalog",
+            }
+    except Exception:
+        return None
+    return None
+
+
+async def _save_master_product_safe(
+    token: str,
+    user_id: str,
+    *,
+    name: str,
+    barcode: str | None = None,
+    brand: str | None = None,
+    unit: str = "pkt",
+    image_url: str | None = None,
+) -> None:
+    clean_name = (name or "").strip()
+    if len(clean_name) < 2:
+        return
+    clean_barcode = "".join(ch for ch in (barcode or "").strip() if ch.isalnum()) or None
+    payload: dict[str, Any] = {
+        "name": clean_name,
+        "unit": unit or "pkt",
+        "created_by": user_id,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if clean_barcode:
+        payload["barcode"] = clean_barcode
+    if brand and brand.strip():
+        payload["brand"] = brand.strip()
+    if image_url and image_url.strip():
+        payload["image_url"] = image_url.strip()
+
+    try:
+        if clean_barcode:
+            await supabase_rest(
+                "POST",
+                "master_products",
+                token,
+                params={"on_conflict": "barcode"},
+                json_body=payload,
+                prefer="resolution=merge-duplicates,return=minimal",
+            )
+            return
+
+        existing = await supabase_rest(
+            "GET",
+            "master_products",
+            token,
+            params={"name": f"ilike.{clean_name}", "select": "id", "limit": "1"},
+        )
+        if not existing:
+            await supabase_rest(
+                "POST",
+                "master_products",
+                token,
+                json_body=payload,
+                prefer="return=minimal",
+            )
+    except Exception:
+        pass
+
+
+async def _search_master_catalog_db(token: str, q: str) -> list[dict[str, Any]]:
+    try:
+        rows = await supabase_rest(
+            "GET",
+            "master_products",
+            token,
+            params={
+                "name": f"ilike.*{q}*",
+                "select": "name,barcode,brand,unit,image_url",
+                "order": "name.asc",
+                "limit": "12",
+            },
+        )
+        return [
+            {
+                "name": r.get("name") or "",
+                "barcode": r.get("barcode") or "",
+                "brand": r.get("brand") or "",
+                "unit": r.get("unit") or "pcs",
+                "image_url": r.get("image_url") or None,
+                "source": "master_catalog",
+            }
+            for r in (rows or [])
+            if r.get("name")
+        ]
+    except Exception:
+        return []
+
+
+async def _search_openfacts_by_name(q: str) -> list[dict[str, Any]]:
+    url = "https://in.openfoodfacts.org/cgi/search.pl"
+    params = {
+        "search_terms": q,
+        "search_simple": 1,
+        "action": "process",
+        "json": 1,
+        "page_size": 8,
+        "fields": "code,product_name,product_name_en,brands,quantity,image_front_small_url",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=4.5) as client:
+            resp = await client.get(
+                url,
+                params=params,
+                headers={"User-Agent": "GraminDokan-POS/1.0 (https://gramin-dokan-wb26.web.app)"},
+            )
+        if resp.status_code != 200:
+            return []
+        items = []
+        for prod in resp.json().get("products") or []:
+            code = str(prod.get("code") or "").strip()
+            extracted = _extract_openfacts_product(prod, "openfoodfacts_search", code)
+            if extracted and extracted.get("found") and extracted.get("name"):
+                items.append({
+                    "name": extracted["name"],
+                    "barcode": code,
+                    "brand": extracted.get("brand") or "",
+                    "unit": "pkt",
+                    "image_url": extracted.get("image_url"),
+                    "source": "openfoodfacts_in",
+                })
+        return items
+    except Exception:
+        return []
+
+
+@router.get("/catalog/search")
+async def search_catalog_products(
+    q: str = Query(..., min_length=2, max_length=80),
+    user: AuthenticatedUser = Depends(get_current_user),
+):
+    """Search global master_products + OpenFoodFacts India by product name."""
+    clean_q = q.strip()
+    if len(clean_q) < 2:
+        return {"items": []}
+
+    master_task = _search_master_catalog_db(user.token, clean_q)
+    off_task = _search_openfacts_by_name(clean_q) if len(clean_q) >= 3 else asyncio.sleep(0, result=[])
+    master_rows, off_rows = await asyncio.gather(master_task, off_task)
+
+    seen: set[str] = set()
+    merged: list[dict[str, Any]] = []
+    for item in [*master_rows, *(off_rows or [])]:
+        key = item["name"].strip().lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(item)
+
+    return {"items": merged[:15]}
+
+
 @router.get("/lookup/{barcode}")
 async def lookup_barcode_metadata(
     barcode: str,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    """Lookup product name, brand & image from free public barcode databases + 129+ GS1 India prefixes."""
+    """Lookup product name, brand & image from master_products first, then free public APIs + GS1 India prefixes."""
     clean = "".join(ch for ch in barcode.strip() if ch.isalnum())
     if not clean:
         raise HTTPException(status_code=400, detail="Invalid barcode")
@@ -119,6 +298,11 @@ async def lookup_barcode_metadata(
     candidates = [clean]
     if len(clean) == 12 and clean.isdigit():
         candidates.append(f"0{clean}")
+
+    # 1. Fastest & crowdsourced: check shared master_products catalog first
+    master_hit = await _lookup_master_products_by_barcode(user.token, candidates)
+    if master_hit:
+        return {"barcode": clean, **master_hit}
 
     async with httpx.AsyncClient(timeout=6.5) as client:
         tasks = []
@@ -137,6 +321,15 @@ async def lookup_barcode_metadata(
 
     for res in results:
         if res and res.get("found"):
+            await _save_master_product_safe(
+                user.token,
+                user.id,
+                name=res.get("name") or "",
+                barcode=clean,
+                brand=res.get("brand"),
+                unit="pkt",
+                image_url=res.get("image_url"),
+            )
             return {"barcode": clean, **res}
 
     for res in results:
@@ -206,6 +399,14 @@ async def upsert_product(
                 user.token,
                 json_body=payload,
                 prefer="resolution=merge-duplicates,return=representation",
+            )
+            await _save_master_product_safe(
+                user.token,
+                user.id,
+                name=payload["name"],
+                barcode=payload.get("barcode"),
+                unit=payload.get("unit") or "pcs",
+                image_url=payload.get("image_url"),
             )
             return rows[0] if rows else payload
         except HTTPException as exc:

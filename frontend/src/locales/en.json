@@ -212,7 +212,14 @@
     "barcodeAutoFilled": "Auto-filled name from product database",
     "barcodeBrandHint": "Brand detected from barcode — finish typing product name",
     "barcodeNotInPublicDb": "Barcode saved. Not in public database — type product name once.",
-    "productImage": "Product Photo (optional)"
+    "productImage": "Product Photo (optional)",
+    "catalogSuggestions": "Suggested Products (tap to auto-fill)",
+    "catalogSearching": "Searching product database...",
+    "catalogAutoFilled": "Auto-filled name & unit from product catalog",
+    "catalogStarterTag": "Kirana DB",
+    "catalogSharedTag": "Shared DB",
+    "catalogOnlineTag": "Online DB",
+    "catalogCustomHint": "Not in list? Just keep typing to add your own custom item."
   },
   "mahajan": {
     "tabMahajan": "Suppliers",

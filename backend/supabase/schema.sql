@@ -363,3 +363,35 @@ CREATE POLICY "owner_update_shop_assets" ON storage.objects
 CREATE POLICY "owner_delete_shop_assets" ON storage.objects
   FOR DELETE TO authenticated
   USING (bucket_id = 'shop-assets' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ============================================================
+-- PART G: GLOBAL CROWDSOURCED MASTER PRODUCT CATALOG
+-- ============================================================
+CREATE TABLE IF NOT EXISTS master_products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  barcode TEXT UNIQUE,
+  brand TEXT,
+  unit TEXT NOT NULL DEFAULT 'pcs',
+  image_url TEXT,
+  category TEXT,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_master_products_barcode ON master_products(barcode);
+CREATE INDEX IF NOT EXISTS idx_master_products_name ON master_products(LOWER(name));
+
+ALTER TABLE master_products ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "authenticated_read_master_products" ON master_products
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "authenticated_insert_master_products" ON master_products
+  FOR INSERT TO authenticated WITH CHECK (true);
+
+CREATE POLICY "authenticated_update_master_products" ON master_products
+  FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, UPDATE ON master_products TO authenticated;

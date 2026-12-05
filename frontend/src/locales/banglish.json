@@ -212,7 +212,14 @@
     "barcodeAutoFilled": "Database theke jinis-er naam auto-fill hoyeche",
     "barcodeBrandHint": "Brand pawa geche — baki naam-ta likhe din",
     "barcodeNotInPublicDb": "Barcode save hoyeche. Naam-ta ekbar likhe din.",
-    "productImage": "Jinis-er Chhobi (optional)"
+    "productImage": "Jinis-er Chhobi (optional)",
+    "catalogSuggestions": "Suggested Products (tap korle auto-fill hobe)",
+    "catalogSearching": "Product database-e khoja hocche...",
+    "catalogAutoFilled": "Catalog theke naam ar unit auto-fill hoyeche",
+    "catalogStarterTag": "Kirana DB",
+    "catalogSharedTag": "Shared DB",
+    "catalogOnlineTag": "Online DB",
+    "catalogCustomHint": "List-e na thakle nijer moto naam likhe save korun."
   },
   "mahajan": {
     "tabMahajan": "Mahajan Khata",
