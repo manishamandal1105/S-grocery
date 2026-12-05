@@ -10,6 +10,25 @@ from ..supabase_client import supabase_rest
 
 router = APIRouter(prefix="/api/products", tags=["Products"])
 
+OPENFACTS_FIELDS = (
+    "code,product_name,product_name_en,brands,quantity,"
+    "image_front_small_url,image_small_url,image_front_url,image_thumb_url,image_url"
+)
+
+
+def _extract_image_url(prod: dict[str, Any]) -> str:
+    for key in (
+        "image_front_small_url",
+        "image_small_url",
+        "image_front_url",
+        "image_thumb_url",
+        "image_url",
+    ):
+        val = (prod.get(key) or "").strip()
+        if val:
+            return val
+    return ""
+
 
 def _format_openfacts_result(data: dict[str, Any], source: str, barcode: str) -> dict[str, Any] | None:
     if data.get("status") != 1:
@@ -22,7 +41,7 @@ def _extract_openfacts_product(prod: dict[str, Any], source: str, barcode: str) 
     raw_name = (prod.get("product_name") or prod.get("product_name_en") or "").strip()
     brand = (prod.get("brands") or "").split(",")[0].strip() or gs1_brand_for(barcode)
     qty = (prod.get("quantity") or "").strip()
-    image_url = (prod.get("image_front_small_url") or prod.get("image_small_url") or "").strip()
+    image_url = _extract_image_url(prod)
 
     if not raw_name and not brand:
         return None
@@ -47,7 +66,7 @@ def _extract_openfacts_product(prod: dict[str, Any], source: str, barcode: str) 
 
 
 async def _fetch_openfacts(client: httpx.AsyncClient, domain: str, barcode: str, source: str) -> dict[str, Any] | None:
-    url = f"https://{domain}/api/v2/product/{barcode}.json?fields=product_name,product_name_en,brands,quantity,image_front_small_url"
+    url = f"https://{domain}/api/v2/product/{barcode}.json?fields={OPENFACTS_FIELDS}"
     try:
         resp = await client.get(
             url,
@@ -61,7 +80,7 @@ async def _fetch_openfacts(client: httpx.AsyncClient, domain: str, barcode: str,
 
 
 async def _fetch_openfacts_search(client: httpx.AsyncClient, domain: str, barcode: str, source: str) -> dict[str, Any] | None:
-    url = f"https://{domain}/api/v2/search?code={barcode}&fields=product_name,product_name_en,brands,quantity,image_front_small_url"
+    url = f"https://{domain}/api/v2/search?code={barcode}&fields={OPENFACTS_FIELDS}"
     try:
         resp = await client.get(
             url,
@@ -221,29 +240,33 @@ async def _search_master_catalog_db(token: str, q: str) -> list[dict[str, Any]]:
         return []
 
 
-async def _search_openfacts_by_name(q: str) -> list[dict[str, Any]]:
-    url = "https://in.openfoodfacts.org/cgi/search.pl"
+async def _query_openfacts_domain_name(
+    client: httpx.AsyncClient,
+    domain: str,
+    q: str,
+    source_label: str,
+) -> list[dict[str, Any]]:
+    url = f"https://{domain}/cgi/search.pl"
     params = {
         "search_terms": q,
         "search_simple": 1,
         "action": "process",
         "json": 1,
         "page_size": 8,
-        "fields": "code,product_name,product_name_en,brands,quantity,image_front_small_url",
+        "fields": OPENFACTS_FIELDS,
     }
     try:
-        async with httpx.AsyncClient(timeout=4.5) as client:
-            resp = await client.get(
-                url,
-                params=params,
-                headers={"User-Agent": "GraminDokan-POS/1.0 (https://gramin-dokan-wb26.web.app)"},
-            )
+        resp = await client.get(
+            url,
+            params=params,
+            headers={"User-Agent": "GraminDokan-POS/1.0 (https://gramin-dokan-wb26.web.app)"},
+        )
         if resp.status_code != 200:
             return []
         items = []
         for prod in resp.json().get("products") or []:
             code = str(prod.get("code") or "").strip()
-            extracted = _extract_openfacts_product(prod, "openfoodfacts_search", code)
+            extracted = _extract_openfacts_product(prod, source_label, code)
             if extracted and extracted.get("found") and extracted.get("name"):
                 items.append({
                     "name": extracted["name"],
@@ -251,9 +274,23 @@ async def _search_openfacts_by_name(q: str) -> list[dict[str, Any]]:
                     "brand": extracted.get("brand") or "",
                     "unit": "pkt",
                     "image_url": extracted.get("image_url"),
-                    "source": "openfoodfacts_in",
+                    "source": source_label,
                 })
         return items
+    except Exception:
+        return []
+
+
+async def _search_openfacts_by_name(q: str) -> list[dict[str, Any]]:
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            food_rows, beauty_rows = await asyncio.gather(
+                _query_openfacts_domain_name(client, "in.openfoodfacts.org", q, "openfoodfacts_in"),
+                _query_openfacts_domain_name(client, "world.openbeautyfacts.org", q, "openbeautyfacts"),
+            )
+        combined = [*food_rows, *beauty_rows]
+        combined.sort(key=lambda item: 0 if item.get("image_url") else 1)
+        return combined
     except Exception:
         return []
 

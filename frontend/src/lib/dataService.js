@@ -679,88 +679,203 @@ export async function searchLocalCatalogSuggestions(
   return merged;
 }
 
-export async function searchOnlineCatalogSuggestions(query, limit = 8) {
+const OPENFACTS_FIELDS =
+  'code,product_name,product_name_en,brands,quantity,image_front_small_url,image_small_url,image_front_url,image_thumb_url,image_url';
+
+function extractOpenFactsImage(prod) {
+  if (!prod) return null;
+  for (const key of [
+    'image_front_small_url',
+    'image_small_url',
+    'image_front_url',
+    'image_thumb_url',
+    'image_url',
+  ]) {
+    const val = String(prod[key] || '').trim();
+    if (val) return val;
+  }
+  return null;
+}
+
+function formatOpenFactsName(prod) {
+  const raw = (prod?.product_name || prod?.product_name_en || '').trim();
+  const brand = (prod?.brands || '').split(',')[0].trim();
+  const qty = (prod?.quantity || '').trim();
+  const parts = [];
+  if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
+  if (raw) parts.push(raw);
+  if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
+  return { raw, brand, fullName: parts.join(' ').trim() };
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function queryOpenFactsDomainByName(domain, cleanQ, sourceLabel, pageSize = 6) {
+  const url = `https://${domain}/cgi/search.pl?search_terms=${encodeURIComponent(
+    cleanQ
+  )}&search_simple=1&action=process&json=1&page_size=${pageSize}&fields=${OPENFACTS_FIELDS}`;
+  const data = await fetchJsonWithTimeout(url, 4500);
+  if (!data?.products) return [];
+
+  const items = [];
+  for (const prod of data.products) {
+    const { raw, brand, fullName } = formatOpenFactsName(prod);
+    if (!raw || !fullName) continue;
+    items.push({
+      name: fullName,
+      barcode: String(prod.code || '').trim(),
+      brand,
+      unit: 'pkt',
+      image_url: extractOpenFactsImage(prod),
+      source: sourceLabel,
+    });
+  }
+  return items;
+}
+
+async function searchOpenFactsBrowser(cleanQ, limit = 8) {
+  if (cleanQ.length < 2) return [];
+  const [foodHits, beautyHits] = await Promise.all([
+    queryOpenFactsDomainByName('in.openfoodfacts.org', cleanQ, 'openfoodfacts_in', 6),
+    queryOpenFactsDomainByName('world.openbeautyfacts.org', cleanQ, 'openbeautyfacts', 5),
+  ]);
+  const combined = [...foodHits, ...beautyHits];
+  combined.sort((a, b) => (a.image_url ? 0 : 1) - (b.image_url ? 0 : 1));
+  return combined.slice(0, limit);
+}
+
+export async function searchOnlineCatalogSuggestions(query, limit = 10) {
   const cleanQ = String(query || '').trim();
   if (cleanQ.length < 2 || typeof navigator === 'undefined' || !navigator.onLine) {
     return [];
   }
 
-  if (isApiConfigured) {
-    try {
-      const data = await apiRequest(
-        'GET',
-        `/api/products/catalog/search?q=${encodeURIComponent(cleanQ)}`
-      );
-      if (Array.isArray(data?.items)) {
-        return data.items.slice(0, limit);
+  const backendOrSupabasePromise = (async () => {
+    if (isApiConfigured) {
+      try {
+        const data = await apiRequest(
+          'GET',
+          `/api/products/catalog/search?q=${encodeURIComponent(cleanQ)}`
+        );
+        if (Array.isArray(data?.items) && data.items.length > 0) {
+          return data.items;
+        }
+      } catch {
+        // fall through to direct Supabase
       }
-    } catch {
-      // fall through to direct Supabase / OpenFoodFacts
     }
-  }
 
-  const results = [];
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data } = await supabase
-        .from('master_products')
-        .select('name,barcode,brand,unit,image_url')
-        .ilike('name', `%${cleanQ}%`)
-        .order('name', { ascending: true })
-        .limit(8);
-      if (Array.isArray(data)) {
-        data.forEach((r) => {
-          results.push({
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data } = await supabase
+          .from('master_products')
+          .select('name,barcode,brand,unit,image_url')
+          .ilike('name', `%${cleanQ}%`)
+          .order('name', { ascending: true })
+          .limit(8);
+        if (Array.isArray(data)) {
+          return data.map((r) => ({
             name: r.name,
             barcode: r.barcode || '',
             brand: r.brand || '',
             unit: r.unit || 'pkt',
             image_url: r.image_url || null,
             source: 'master_catalog',
-          });
-        });
-      }
-    } catch {
-      // ignore if table not present
-    }
-  }
-
-  if (cleanQ.length >= 3 && results.length < limit) {
-    try {
-      const resp = await fetch(
-        `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
-          cleanQ
-        )}&search_simple=1&action=process&json=1&page_size=6&fields=code,product_name,product_name_en,brands,quantity,image_front_small_url`
-      );
-      if (resp.ok) {
-        const data = await resp.json();
-        for (const prod of data?.products || []) {
-          const raw = (prod.product_name || prod.product_name_en || '').trim();
-          const brand = (prod.brands || '').split(',')[0].trim();
-          const qty = (prod.quantity || '').trim();
-          const parts = [];
-          if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
-          if (raw) parts.push(raw);
-          if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
-          const fullName = parts.join(' ').trim();
-          if (fullName) {
-            results.push({
-              name: fullName,
-              barcode: String(prod.code || '').trim(),
-              brand,
-              unit: 'pkt',
-              image_url: (prod.image_front_small_url || '').trim() || null,
-              source: 'openfoodfacts_in',
-            });
-          }
+          }));
         }
+      } catch {
+        // ignore if table not present
       }
-    } catch {
-      // ignore network failure
+    }
+    return [];
+  })();
+
+  const [dbItems, browserOpenFacts] = await Promise.all([
+    backendOrSupabasePromise,
+    searchOpenFactsBrowser(cleanQ, limit),
+  ]);
+
+  const byKey = new Map();
+  for (const item of [...dbItems, ...browserOpenFacts]) {
+    const key = normalizeMasterKey(item.name);
+    if (!key) continue;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, { ...item });
+    } else {
+      if (!prev.image_url && item.image_url) prev.image_url = item.image_url;
+      if (!prev.barcode && item.barcode) prev.barcode = item.barcode;
     }
   }
 
-  return results.slice(0, limit);
+  const merged = Array.from(byKey.values());
+  merged.sort((a, b) => (a.image_url ? 0 : 1) - (b.image_url ? 0 : 1));
+  return merged.slice(0, limit);
+}
+
+/**
+ * Best-effort free thumbnail lookup by product name (OpenFoodFacts/OpenBeautyFacts first,
+ * Wikipedia summary thumbnail fallback for loose/fresh groceries).
+ */
+export async function fetchProductImageByName(productName) {
+  const rawName = String(productName || '').trim();
+  if (rawName.length < 2 || typeof navigator === 'undefined' || !navigator.onLine) {
+    return null;
+  }
+
+  // Strip bracket hints & trailing sizes like "(Aloo)", "(Loose)", "500ml", "1kg"
+  const cleanSearch = rawName
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b\d+(\.\d+)?\s*(kg|g|ml|l|pcs|pkt)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const query = cleanSearch || rawName;
+  const queryTokens = query.toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
+
+  const openFactsHits = await searchOpenFactsBrowser(query, 6);
+  const scoredHit = openFactsHits
+    .filter((h) => h.image_url)
+    .map((h) => {
+      const lower = h.name.toLowerCase();
+      const score = queryTokens.reduce((acc, tok) => acc + (lower.includes(tok) ? 1 : 0), 0);
+      return { item: h, score };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+
+  if (scoredHit && scoredHit.score > 0) {
+    saveMasterProductCache({
+      name: rawName,
+      barcode: scoredHit.item.barcode,
+      brand: scoredHit.item.brand,
+      unit: scoredHit.item.unit,
+      image_url: scoredHit.item.image_url,
+    });
+    return scoredHit.item.image_url;
+  }
+
+  // Fallback for loose staples/vegetables via Wikimedia/Wikipedia thumbnails (CORS origin=*)
+  const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+    query
+  )}&gsrlimit=1&prop=pageimages&pithumbsize=240&format=json&origin=*`;
+  const wikiData = await fetchJsonWithTimeout(wikiUrl, 4000);
+  const pages = wikiData?.query?.pages ? Object.values(wikiData.query.pages) : [];
+  const thumb = pages[0]?.thumbnail?.source || null;
+  if (thumb) {
+    saveMasterProductCache({ name: rawName, image_url: thumb });
+  }
+  return thumb;
 }
 
 export async function lookupBarcodeProduct(barcode) {
@@ -847,41 +962,32 @@ export async function lookupBarcodeProduct(barcode) {
     }
   }
 
-  for (const domain of ['world.openfoodfacts.org', 'world.openbeautyfacts.org']) {
+  for (const domain of ['in.openfoodfacts.org', 'world.openfoodfacts.org', 'world.openbeautyfacts.org']) {
     try {
-      const resp = await fetch(
+      const data = await fetchJsonWithTimeout(
         `https://${domain}/api/v2/product/${encodeURIComponent(
           clean
-        )}.json?fields=product_name,product_name_en,brands,quantity,image_front_small_url`
+        )}.json?fields=${OPENFACTS_FIELDS}`,
+        5000
       );
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data?.status === 1 && data?.product) {
-          const raw = (data.product.product_name || data.product.product_name_en || '').trim();
-          const brand = (data.product.brands || '').split(',')[0].trim();
-          const qty = (data.product.quantity || '').trim();
-          const image_url = (data.product.image_front_small_url || '').trim() || null;
-          const parts = [];
-          if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
-          if (raw) parts.push(raw);
-          if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
-          const fullName = parts.join(' ').trim();
-          if (fullName) {
-            const result = {
-              barcode: clean,
-              found: Boolean(raw),
-              partial: !raw,
-              name: fullName,
-              brand,
-              unit: 'pkt',
-              image_url,
-              source: domain,
-            };
-            if (result.found) {
-              saveMasterProductCache(result);
-            }
-            return result;
+      if (data?.status === 1 && data?.product) {
+        const { raw, brand, fullName } = formatOpenFactsName(data.product);
+        const image_url = extractOpenFactsImage(data.product);
+        if (fullName) {
+          const result = {
+            barcode: clean,
+            found: Boolean(raw),
+            partial: !raw,
+            name: fullName,
+            brand,
+            unit: 'pkt',
+            image_url,
+            source: domain,
+          };
+          if (result.found) {
+            saveMasterProductCache(result);
           }
+          return result;
         }
       }
     } catch {

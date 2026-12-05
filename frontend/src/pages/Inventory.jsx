@@ -25,6 +25,7 @@ import {
   lookupBarcodeProduct,
   searchLocalCatalogSuggestions,
   searchOnlineCatalogSuggestions,
+  fetchProductImageByName,
 } from '../lib/dataService';
 import { uploadImageToBucket } from '../utils/imageUpload';
 import { formatINR, formatQty, daysUntil } from '../utils/formatters';
@@ -113,6 +114,18 @@ export default function Inventory({
       }));
       setShowSuggestions(false);
       setBarcodeLookupStatus(res.found ? 'found' : res.name ? 'hint' : 'not_found');
+
+      // If barcode resolved a product name without an image, auto-fetch a matching photo
+      if (res.found && res.name && !res.image_url) {
+        fetchProductImageByName(res.name).then((fetchedImg) => {
+          if (!fetchedImg) return;
+          setForm((prev) =>
+            prev.barcode === cleanCode && !prev.image_url
+              ? { ...prev, image_url: fetchedImg }
+              : prev
+          );
+        });
+      }
     } else {
       setBarcodeLookupStatus('not_found');
     }
@@ -143,21 +156,26 @@ export default function Inventory({
         const [localItems, onlineItems] = await Promise.all([
           searchLocalCatalogSuggestions(query, {
             shopProducts: products,
-            limit: 8,
+            limit: 6,
           }),
-          searchOnlineCatalogSuggestions(query, 6),
+          searchOnlineCatalogSuggestions(query, 8),
         ]);
         if (cancelled) return;
-        const seen = new Set();
-        const merged = [];
+        const byKey = new Map();
         for (const item of [...localItems, ...onlineItems]) {
           const key = item.name.trim().toLowerCase();
-          if (!key || seen.has(key)) continue;
-          seen.add(key);
-          merged.push(item);
-          if (merged.length >= 10) break;
+          if (!key) continue;
+          const prev = byKey.get(key);
+          if (!prev) {
+            byKey.set(key, { ...item });
+          } else {
+            if (!prev.image_url && item.image_url) prev.image_url = item.image_url;
+            if (!prev.barcode && item.barcode) prev.barcode = item.barcode;
+          }
         }
-        setCatalogSuggestions(merged);
+        const merged = Array.from(byKey.values());
+        merged.sort((a, b) => (a.image_url ? 0 : 1) - (b.image_url ? 0 : 1));
+        setCatalogSuggestions(merged.slice(0, 12));
       } finally {
         if (!cancelled) setSearchingCatalog(false);
       }
@@ -371,6 +389,7 @@ export default function Inventory({
                     <img
                       src={p.image_url}
                       alt={p.name}
+                      referrerPolicy="no-referrer"
                       className="h-12 w-12 shrink-0 rounded-xl border border-stone-200 object-cover"
                     />
                   )}
@@ -489,7 +508,12 @@ export default function Inventory({
                 <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-2.5">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-stone-200">
                     {form.image_url ? (
-                      <img src={form.image_url} alt="Product" className="h-full w-full object-cover" />
+                      <img
+                        src={form.image_url}
+                        alt="Product"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       <Package className="h-5 w-5 text-stone-400" />
                     )}
@@ -600,7 +624,8 @@ export default function Inventory({
                           const sourceTag =
                             item.source === 'starter_catalog'
                               ? t('inventory.catalogStarterTag')
-                              : item.source === 'openfoodfacts_in'
+                              : item.source === 'openfoodfacts_in' ||
+                                item.source === 'openbeautyfacts'
                               ? t('inventory.catalogOnlineTag')
                               : t('inventory.catalogSharedTag');
 
@@ -624,6 +649,16 @@ export default function Inventory({
                                 }));
                                 setCatalogAutoFilled(true);
                                 setShowSuggestions(false);
+                                if (!item.image_url) {
+                                  fetchProductImageByName(item.name).then((fetchedImg) => {
+                                    if (!fetchedImg) return;
+                                    setForm((prev) =>
+                                      prev.name === item.name && !prev.image_url
+                                        ? { ...prev, image_url: fetchedImg }
+                                        : prev
+                                    );
+                                  });
+                                }
                               }}
                               className="flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left transition hover:bg-emerald-50"
                             >
@@ -633,6 +668,7 @@ export default function Inventory({
                                     <img
                                       src={item.image_url}
                                       alt={item.name}
+                                      referrerPolicy="no-referrer"
                                       className="h-full w-full object-cover"
                                     />
                                   ) : (

@@ -699,6 +699,7 @@ export default function Billing({
                             <img
                               src={product.image_url}
                               alt={product.name}
+                              referrerPolicy="no-referrer"
                               className="h-9 w-9 shrink-0 rounded-lg border border-stone-200 object-cover"
                             />
                           )}
