@@ -163,7 +163,8 @@
     "amount": "Amount (₹)",
     "note": "Note (e.g. Grocery credit / Cash paid)",
     "saveEntry": "Save Entry",
-    "back": "Back"
+    "back": "Back",
+    "voiceListening": "Listening... speak customer name or phone"
   },
   "inventory": {
     "title": "Stock & Inventory",

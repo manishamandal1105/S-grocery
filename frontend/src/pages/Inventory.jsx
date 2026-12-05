@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Search,
   Plus,
   PackagePlus,
   Edit3,
@@ -15,6 +14,11 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
+import {
+  SearchInputWithVoice,
+  VoiceSearchBanner,
+} from '../components/SearchInputWithVoice';
+import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { lookupBarcodeProduct } from '../lib/dataService';
 import { uploadImageToBucket } from '../utils/imageUpload';
 import { formatINR, formatQty, daysUntil } from '../utils/formatters';
@@ -48,6 +52,7 @@ export default function Inventory({
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(initialFilter || 'all');
+  const voice = useVoiceSearch({ onResult: setSearch });
 
   // Product Form Modal
   const [showForm, setShowForm] = useState(false);
@@ -228,16 +233,13 @@ export default function Inventory({
 
       {/* Search & Filter Row */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="relative flex-1 md:max-w-md">
-          <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('inventory.searchPlaceholder')}
-            className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-10 pr-4 text-sm font-medium focus:border-emerald-600 focus:outline-none"
-          />
-        </div>
+        <SearchInputWithVoice
+          value={search}
+          onChange={setSearch}
+          placeholder={t('inventory.searchPlaceholder')}
+          containerClassName="relative flex-1 md:max-w-md"
+          voice={voice}
+        />
 
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
           {[
@@ -264,6 +266,12 @@ export default function Inventory({
           ))}
         </div>
       </div>
+
+      <VoiceSearchBanner
+        isListening={voice.isListening}
+        listeningLabel={t('billing.voiceListening')}
+        error={voice.voiceError}
+      />
 
       {/* Product List */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
