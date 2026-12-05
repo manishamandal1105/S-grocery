@@ -4,71 +4,23 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from ..auth import AuthenticatedUser, get_current_user
+from ..gs1_india import gs1_brand_for
 from ..schemas import ProductUpsert
 from ..supabase_client import supabase_rest
 
 router = APIRouter(prefix="/api/products", tags=["Products"])
-
-# Curated GS1 India (890) company prefixes for common kirana & personal care brands
-GS1_INDIA_BRANDS: dict[str, str] = {
-    "8906087": "Mamaearth",
-    "8904417": "Mamaearth",
-    "8901030": "HUL",
-    "8901063": "Britannia",
-    "8901719": "Parle",
-    "8901725": "ITC Sunfeast / Aashirvaad",
-    "8901058": "Nestle / Maggi",
-    "8901491": "Haldiram",
-    "8904063": "Haldiram",
-    "8904004": "Dabur",
-    "8901207": "Dabur",
-    "8901262": "Amul",
-    "8901430": "Mother Dairy",
-    "8901023": "Godrej",
-    "8901157": "Marico / Saffola",
-    "8901396": "Patanjali",
-    "8901088": "Tata Consumer",
-    "8901314": "Colgate-Palmolive",
-    "8901248": "Cadbury",
-    "8901808": "Cadbury / Oreo",
-    "8901595": "Emami",
-    "8901425": "Dettol / Reckitt",
-    "8901764": "Coca-Cola",
-    "8902080": "Lays / PepsiCo",
-    "8901138": "Himalaya",
-    "8901012": "Himalaya / L'Oreal",
-    "8901526": "Garnier / L'Oreal",
-    "8901542": "Nivea",
-    "8906007": "WOW Skin Science",
-    "8901450": "Bajaj",
-    "8901786": "Bikaji",
-    "8901042": "P&G / Tide / Ariel",
-    "8901072": "Pidilite / Fevicol",
-    "8901233": "Wipro / Santoor",
-    "8901277": "Kissan / HUL",
-    "8901499": "Paper Boat",
-    "8901512": "MTR Foods",
-    "8901052": "Everest Spices",
-    "8904022": "MDH Spices",
-    "8901117": "Bournvita / Mondelez",
-    "8906010": "Plum / Sugar Cosmetics",
-}
-
-
-def _gs1_brand_for(barcode: str) -> str:
-    for prefix_len in (7, 6):
-        prefix = barcode[:prefix_len]
-        if prefix in GS1_INDIA_BRANDS:
-            return GS1_INDIA_BRANDS[prefix]
-    return ""
 
 
 def _format_openfacts_result(data: dict[str, Any], source: str, barcode: str) -> dict[str, Any] | None:
     if data.get("status") != 1:
         return None
     prod = data.get("product") or {}
+    return _extract_openfacts_product(prod, source, barcode)
+
+
+def _extract_openfacts_product(prod: dict[str, Any], source: str, barcode: str) -> dict[str, Any] | None:
     raw_name = (prod.get("product_name") or prod.get("product_name_en") or "").strip()
-    brand = (prod.get("brands") or "").split(",")[0].strip() or _gs1_brand_for(barcode)
+    brand = (prod.get("brands") or "").split(",")[0].strip() or gs1_brand_for(barcode)
     qty = (prod.get("quantity") or "").strip()
     image_url = (prod.get("image_front_small_url") or prod.get("image_small_url") or "").strip()
 
@@ -108,6 +60,22 @@ async def _fetch_openfacts(client: httpx.AsyncClient, domain: str, barcode: str,
     return None
 
 
+async def _fetch_openfacts_search(client: httpx.AsyncClient, domain: str, barcode: str, source: str) -> dict[str, Any] | None:
+    url = f"https://{domain}/api/v2/search?code={barcode}&fields=product_name,product_name_en,brands,quantity,image_front_small_url"
+    try:
+        resp = await client.get(
+            url,
+            headers={"User-Agent": "GraminDokan-POS/1.0 (https://gramin-dokan-wb26.web.app)"},
+        )
+        if resp.status_code == 200:
+            products = resp.json().get("products") or []
+            if products:
+                return _extract_openfacts_product(products[0], source, barcode)
+    except Exception:
+        return None
+    return None
+
+
 async def _fetch_upcitemdb(client: httpx.AsyncClient, barcode: str) -> dict[str, Any] | None:
     url = f"https://api.upcitemdb.com/prod/trial/lookup?upc={barcode}"
     try:
@@ -121,7 +89,7 @@ async def _fetch_upcitemdb(client: httpx.AsyncClient, barcode: str) -> dict[str,
             if items:
                 item = items[0]
                 title = (item.get("title") or "").strip()
-                brand = (item.get("brand") or "").strip() or _gs1_brand_for(barcode)
+                brand = (item.get("brand") or "").strip() or gs1_brand_for(barcode)
                 images = item.get("images") or []
                 if title:
                     return {
@@ -142,21 +110,30 @@ async def lookup_barcode_metadata(
     barcode: str,
     user: AuthenticatedUser = Depends(get_current_user),
 ):
-    """Lookup product name, brand & image from free public barcode databases + GS1 India prefix hints."""
+    """Lookup product name, brand & image from free public barcode databases + 129+ GS1 India prefixes."""
     clean = "".join(ch for ch in barcode.strip() if ch.isalnum())
     if not clean:
         raise HTTPException(status_code=400, detail="Invalid barcode")
 
+    # Normalize 12-digit UPC-A to 13-digit EAN-13 too
+    candidates = [clean]
+    if len(clean) == 12 and clean.isdigit():
+        candidates.append(f"0{clean}")
+
     async with httpx.AsyncClient(timeout=6.5) as client:
-        results = await asyncio.gather(
-            _fetch_openfacts(client, "in.openfoodfacts.org", clean, "openfoodfacts_in"),
-            _fetch_openfacts(client, "world.openfoodfacts.org", clean, "openfoodfacts"),
-            _fetch_openfacts(client, "in.openbeautyfacts.org", clean, "openbeautyfacts_in"),
-            _fetch_openfacts(client, "world.openbeautyfacts.org", clean, "openbeautyfacts"),
-            _fetch_openfacts(client, "world.openproductsfacts.org", clean, "openproductsfacts"),
-            _fetch_openfacts(client, "world.openpetfoodfacts.org", clean, "openpetfoodfacts"),
-            _fetch_upcitemdb(client, clean),
-        )
+        tasks = []
+        for code in candidates:
+            tasks.extend([
+                _fetch_openfacts(client, "in.openfoodfacts.org", code, "openfoodfacts_in"),
+                _fetch_openfacts(client, "world.openfoodfacts.org", code, "openfoodfacts"),
+                _fetch_openfacts(client, "in.openbeautyfacts.org", code, "openbeautyfacts_in"),
+                _fetch_openfacts(client, "world.openbeautyfacts.org", code, "openbeautyfacts"),
+                _fetch_openfacts(client, "world.openproductsfacts.org", code, "openproductsfacts"),
+                _fetch_openfacts(client, "world.openpetfoodfacts.org", code, "openpetfoodfacts"),
+                _fetch_openfacts_search(client, "world.openfoodfacts.org", code, "openfoodfacts_search"),
+                _fetch_upcitemdb(client, code),
+            ])
+        results = await asyncio.gather(*tasks)
 
     for res in results:
         if res and res.get("found"):
@@ -166,8 +143,8 @@ async def lookup_barcode_metadata(
         if res and res.get("name"):
             return {"barcode": clean, **res}
 
-    # Fallback: Check GS1 India company prefix
-    brand = _gs1_brand_for(clean)
+    # Fallback: Check verified GS1 India company prefix
+    brand = gs1_brand_for(clean)
     if brand:
         return {
             "barcode": clean,
