@@ -196,7 +196,8 @@
     "lookingUpBarcode": "জিনিসের নাম খোঁজা হচ্ছে...",
     "barcodeAutoFilled": "ডাটাবেস থেকে জিনিসের নাম পাওয়া গেছে",
     "barcodeBrandHint": "ব্র্যান্ড পাওয়া গেছে — বাকি নামটি লিখে দিন",
-    "barcodeNotInPublicDb": "বারকোড সেভ হয়েছে। নামটি একবার লিখে দিন।"
+    "barcodeNotInPublicDb": "বারকোড সেভ হয়েছে। নামটি একবার লিখে দিন।",
+    "productImage": "জিনিসের ছবি (ঐচ্ছিক)"
   },
   "mahajan": {
     "tabMahajan": "মহাজন খাতা",
@@ -233,6 +234,7 @@
     "downloadMonthlyPdf": "মাসিক সেলস ও বাকি PDF রিপোর্ট",
     "settingsTitle": "দোকানের সেটিংস",
     "settingsSubtitle": "PDF বিল, UPI QR ও WhatsApp তাগাদায় ব্যবহৃত হয়",
+    "shopImage": "দোকানের ছবি / লোগো",
     "saveSettings": "সেটিংস সেভ করুন",
     "settingsSaved": "দোকানের তথ্য আপডেট হয়েছে!",
     "noSalesPeriod": "এই সময়ে কোনো বিলের তথ্য নেই।"
@@ -240,6 +242,10 @@
   "common": {
     "save": "সেভ করুন",
     "cancel": "বাতিল",
+    "uploadPhoto": "ছবি দিন",
+    "changePhoto": "ছবি বদলান",
+    "uploadingPhoto": "আপলোড হচ্ছে...",
+    "removePhoto": "মুছুন",
     "units": {
       "kg": "কেজি (kg)",
       "g": "গ্রাম (g)",

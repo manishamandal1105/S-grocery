@@ -28,20 +28,12 @@ async def upsert_shop_profile(
         "owner_name": body.owner_name.strip(),
         "phone": (body.phone or "").strip(),
         "upi_id": (body.upi_id or "").strip(),
+        "image_url": body.image_url.strip() if body.image_url else None,
         "language": body.language,
     }
-    try:
-        rows = await supabase_rest(
-            "POST",
-            "shops",
-            user.token,
-            json_body=payload,
-            prefer="resolution=merge-duplicates,return=representation",
-        )
-        return rows[0] if rows else payload
-    except HTTPException as exc:
-        if "shops_language_check" in str(exc.detail):
-            payload["language"] = "en"
+
+    for _ in range(2):
+        try:
             rows = await supabase_rest(
                 "POST",
                 "shops",
@@ -50,4 +42,13 @@ async def upsert_shop_profile(
                 prefer="resolution=merge-duplicates,return=representation",
             )
             return rows[0] if rows else payload
-        raise
+        except HTTPException as exc:
+            err_msg = str(exc.detail)
+            if "shops_language_check" in err_msg and payload.get("language") != "en":
+                payload["language"] = "en"
+                continue
+            if "image_url" in err_msg and "image_url" in payload:
+                payload.pop("image_url", None)
+                continue
+            raise
+    return payload

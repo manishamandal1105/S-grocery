@@ -10,9 +10,13 @@ import {
   Clock,
   X,
   ScanBarcode,
+  Camera,
+  Package,
+  AlertCircle,
 } from 'lucide-react';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { lookupBarcodeProduct } from '../lib/dataService';
+import { uploadImageToBucket } from '../utils/imageUpload';
 import { formatINR, formatQty, daysUntil } from '../utils/formatters';
 
 const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'pkt'];
@@ -21,6 +25,7 @@ const EMPTY_FORM = {
   id: null,
   name: '',
   barcode: '',
+  image_url: '',
   unit: 'kg',
   buying_price: '',
   selling_price: '',
@@ -30,6 +35,7 @@ const EMPTY_FORM = {
 };
 
 export default function Inventory({
+  shopId,
   products = [],
   initialFilter = 'all',
   initialAddBarcode = '',
@@ -48,6 +54,8 @@ export default function Inventory({
   const [form, setForm] = useState(EMPTY_FORM);
   const [showBarcodeScan, setShowBarcodeScan] = useState(false);
   const [barcodeLookupStatus, setBarcodeLookupStatus] = useState(''); // '' | 'loading' | 'found' | 'hint' | 'not_found'
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   // Restock Modal
   const [restockItem, setRestockItem] = useState(null);
@@ -133,15 +141,18 @@ export default function Inventory({
   const openAdd = () => {
     setForm(EMPTY_FORM);
     setBarcodeLookupStatus('');
+    setUploadError('');
     setShowForm(true);
   };
 
   const openEdit = (p) => {
     setBarcodeLookupStatus('');
+    setUploadError('');
     setForm({
       id: p.id,
       name: p.name,
       barcode: p.barcode || '',
+      image_url: p.image_url || '',
       unit: p.unit,
       buying_price: String(p.buying_price ?? ''),
       selling_price: String(p.selling_price ?? ''),
@@ -150,6 +161,26 @@ export default function Inventory({
       expiry_date: p.expiry_date || '',
     });
     setShowForm(true);
+  };
+
+  const handleProductPhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError('');
+    setUploadingImg(true);
+    try {
+      const publicUrl = await uploadImageToBucket({
+        file,
+        shopId,
+        folder: 'products',
+      });
+      setForm((prev) => ({ ...prev, image_url: publicUrl }));
+    } catch (err) {
+      setUploadError(err.message || 'Could not upload product image');
+    } finally {
+      setUploadingImg(false);
+      e.target.value = '';
+    }
   };
 
   const handleSave = async (e) => {
@@ -247,7 +278,14 @@ export default function Inventory({
 
             return (
               <div key={p.id} className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-card">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2.5">
+                  {p.image_url && (
+                    <img
+                      src={p.image_url}
+                      alt={p.name}
+                      className="h-12 w-12 shrink-0 rounded-xl border border-stone-200 object-cover"
+                    />
+                  )}
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-extrabold text-stone-900">{p.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
@@ -356,6 +394,55 @@ export default function Inventory({
             </div>
 
             <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {t('inventory.productImage')}
+                </label>
+                <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-2.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-stone-200">
+                    {form.image_url ? (
+                      <img src={form.image_url} alt="Product" className="h-full w-full object-cover" />
+                    ) : (
+                      <Package className="h-5 w-5 text-stone-400" />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white active:scale-95">
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingImg
+                          ? t('common.uploadingPhoto')
+                          : form.image_url
+                          ? t('common.changePhoto')
+                          : t('common.uploadPhoto')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingImg}
+                        onChange={handleProductPhotoChange}
+                        className="hidden"
+                      />
+                    </label>
+                    {form.image_url && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, image_url: '' }))}
+                        className="rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-xs font-bold text-red-600"
+                      >
+                        {t('common.removePhoto')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {uploadError && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-red-600">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{uploadError}</span>
+                  </p>
+                )}
+              </div>
+
               <div>
                 <label className="mb-1 block text-xs font-bold text-stone-600">
                   {t('inventory.productName')} *
@@ -512,7 +599,8 @@ export default function Inventory({
 
             <button
               type="submit"
-              className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
+              disabled={uploadingImg}
+              className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white disabled:opacity-60"
             >
               {t('inventory.saveProduct')}
             </button>

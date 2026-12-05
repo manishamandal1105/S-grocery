@@ -585,10 +585,19 @@ export default function Billing({
                       onClick={() => handleTapProduct(product)}
                       className="text-left active:scale-[0.98]"
                     >
-                      <div className="flex items-start justify-between gap-1">
-                        <p className="line-clamp-2 text-xs sm:text-sm font-bold leading-snug text-stone-900">
-                          {product.name}
-                        </p>
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div className="flex items-start gap-2 min-w-0">
+                          {product.image_url && (
+                            <img
+                              src={product.image_url}
+                              alt={product.name}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-stone-200 object-cover"
+                            />
+                          )}
+                          <p className="line-clamp-2 text-xs sm:text-sm font-bold leading-snug text-stone-900">
+                            {product.name}
+                          </p>
+                        </div>
                         {isLoose && (
                           <span className="shrink-0 rounded-md bg-amber-100 p-1 text-amber-700">
                             <Scale className="h-3.5 w-3.5" />

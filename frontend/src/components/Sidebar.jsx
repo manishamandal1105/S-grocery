@@ -39,8 +39,16 @@ export default function Sidebar({
     <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 z-30 bg-emerald-900 text-white shadow-xl">
       {/* Brand */}
       <div className="flex items-center gap-3 border-b border-emerald-800 px-5 py-5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-800 ring-1 ring-white/15">
-          <Store className="h-6 w-6 text-amber-300" />
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-800 ring-1 ring-white/15">
+          {shop?.image_url ? (
+            <img
+              src={shop.image_url}
+              alt={shop.shop_name}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Store className="h-6 w-6 text-amber-300" />
+          )}
         </div>
         <div className="min-w-0">
           <h1 className="truncate text-base font-extrabold leading-tight">

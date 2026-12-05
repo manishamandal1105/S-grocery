@@ -234,6 +234,7 @@ export async function saveShopProfile(shopId, profile) {
     owner_name: profile.owner_name.trim(),
     phone: profile.phone?.trim() || '',
     upi_id: profile.upi_id?.trim() || '',
+    image_url: profile.image_url !== undefined ? profile.image_url : existing?.image_url || null,
     language: 'en',
     created_at: existing?.created_at || new Date().toISOString(),
   };
@@ -249,6 +250,7 @@ export async function upsertProduct(shopId, data) {
     shop_id: shopId,
     name: data.name.trim(),
     barcode: data.barcode?.trim() || null,
+    image_url: data.image_url?.trim() || null,
     unit: data.unit || 'pcs',
     buying_price: Number(data.buying_price || 0),
     selling_price: Number(data.selling_price || 0),

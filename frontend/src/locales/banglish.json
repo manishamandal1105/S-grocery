@@ -196,7 +196,8 @@
     "lookingUpBarcode": "Jinis-er naam khoja hocche...",
     "barcodeAutoFilled": "Database theke jinis-er naam auto-fill hoyeche",
     "barcodeBrandHint": "Brand pawa geche — baki naam-ta likhe din",
-    "barcodeNotInPublicDb": "Barcode save hoyeche. Naam-ta ekbar likhe din."
+    "barcodeNotInPublicDb": "Barcode save hoyeche. Naam-ta ekbar likhe din.",
+    "productImage": "Jinis-er Chhobi (optional)"
   },
   "mahajan": {
     "tabMahajan": "Mahajan Khata",
@@ -233,6 +234,7 @@
     "downloadMonthlyPdf": "Mashik Sales & Baki PDF Report",
     "settingsTitle": "Dokaner Settings",
     "settingsSubtitle": "PDF bill, UPI QR ar WhatsApp tagada-y use hoy",
+    "shopImage": "Dokaner Chhobi / Logo",
     "saveSettings": "Settings Save Korun",
     "settingsSaved": "Dokaner totthyo update hoyeche!",
     "noSalesPeriod": "Ei somoy-e kono bill nei."
@@ -240,6 +242,10 @@
   "common": {
     "save": "Save Korun",
     "cancel": "Batil",
+    "uploadPhoto": "Chhobi Din",
+    "changePhoto": "Chhobi Bodlan",
+    "uploadingPhoto": "Upload hocche...",
+    "removePhoto": "Muchun",
     "units": {
       "kg": "kg",
       "g": "g",

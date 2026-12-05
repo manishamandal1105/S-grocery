@@ -196,7 +196,8 @@
     "lookingUpBarcode": "Fetching product name...",
     "barcodeAutoFilled": "Auto-filled name from product database",
     "barcodeBrandHint": "Brand detected from barcode — finish typing product name",
-    "barcodeNotInPublicDb": "Barcode saved. Not in public database — type product name once."
+    "barcodeNotInPublicDb": "Barcode saved. Not in public database — type product name once.",
+    "productImage": "Product Photo (optional)"
   },
   "mahajan": {
     "tabMahajan": "Suppliers",
@@ -233,6 +234,7 @@
     "downloadMonthlyPdf": "Download Monthly Sales & Due PDF",
     "settingsTitle": "Shop Profile & Settings",
     "settingsSubtitle": "Used on printed PDF bills, dynamic UPI QR, and WhatsApp reminders",
+    "shopImage": "Shop Photo / Logo",
     "saveSettings": "Save Settings",
     "settingsSaved": "Shop settings saved!",
     "noSalesPeriod": "No sales recorded in this period."
@@ -240,6 +242,10 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
+    "uploadPhoto": "Add Photo",
+    "changePhoto": "Change Photo",
+    "uploadingPhoto": "Uploading...",
+    "removePhoto": "Remove",
     "units": {
       "kg": "kg",
       "g": "g",

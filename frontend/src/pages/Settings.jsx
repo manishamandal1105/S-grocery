@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Store, CheckCircle2, LogOut, Languages } from 'lucide-react';
+import { Store, CheckCircle2, LogOut, Languages, Camera, Trash2, AlertCircle } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
+import { uploadImageToBucket } from '../utils/imageUpload';
 
-export default function Settings({ shop, onSaveShop, onLogout }) {
+export default function Settings({ shopId, shop, onSaveShop, onLogout }) {
   const { t, i18n } = useTranslation();
 
   const [shopName, setShopName] = useState(shop?.shop_name || '');
   const [ownerName, setOwnerName] = useState(shop?.owner_name || '');
   const [phone, setPhone] = useState(shop?.phone || '');
   const [upiId, setUpiId] = useState(shop?.upi_id || '');
+  const [imageUrl, setImageUrl] = useState(shop?.image_url || '');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [savedToast, setSavedToast] = useState(false);
 
   useEffect(() => {
@@ -18,8 +22,29 @@ export default function Settings({ shop, onSaveShop, onLogout }) {
       setOwnerName(shop.owner_name || '');
       setPhone(shop.phone || '');
       setUpiId(shop.upi_id || '');
+      setImageUrl(shop.image_url || '');
     }
   }, [shop]);
+
+  const handleShopPhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError('');
+    setUploadingImg(true);
+    try {
+      const publicUrl = await uploadImageToBucket({
+        file,
+        shopId: shopId || shop?.id,
+        folder: 'shop',
+      });
+      setImageUrl(publicUrl);
+    } catch (err) {
+      setUploadError(err.message || 'Could not upload shop image');
+    } finally {
+      setUploadingImg(false);
+      e.target.value = '';
+    }
+  };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -29,6 +54,7 @@ export default function Settings({ shop, onSaveShop, onLogout }) {
       owner_name: ownerName.trim(),
       phone: phone.trim(),
       upi_id: upiId.trim(),
+      image_url: imageUrl || null,
       language: 'en',
     });
     setSavedToast(true);
@@ -44,16 +70,18 @@ export default function Settings({ shop, onSaveShop, onLogout }) {
 
       <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-card">
         <div className="mb-4 flex items-center gap-2.5 border-b border-stone-100 pb-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-            <Store className="h-5 w-5" />
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-emerald-50 text-emerald-700">
+            {imageUrl ? (
+              <img src={imageUrl} alt={shopName} className="h-full w-full object-cover" />
+            ) : (
+              <Store className="h-5 w-5" />
+            )}
           </div>
           <div>
             <h3 className="text-base font-extrabold text-stone-900">
               {t('reports.settingsTitle')}
             </h3>
-            <p className="text-xs text-stone-500">
-              {t('reports.settingsSubtitle')}
-            </p>
+            <p className="text-xs text-stone-500">{t('reports.settingsSubtitle')}</p>
           </div>
         </div>
 
@@ -85,6 +113,59 @@ export default function Settings({ shop, onSaveShop, onLogout }) {
         </div>
 
         <form onSubmit={handleSaveSettings} className="space-y-4">
+          {/* Shop Image Upload */}
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-stone-600">
+              {t('reports.shopImage')}
+            </label>
+            <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-3">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
+                {imageUrl ? (
+                  <img src={imageUrl} alt="Shop" className="h-full w-full object-cover" />
+                ) : (
+                  <Store className="h-7 w-7 text-stone-400" />
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800 active:scale-95">
+                  <Camera className="h-4 w-4" />
+                  <span>
+                    {uploadingImg
+                      ? t('common.uploadingPhoto')
+                      : imageUrl
+                      ? t('common.changePhoto')
+                      : t('common.uploadPhoto')}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingImg}
+                    onChange={handleShopPhotoChange}
+                    className="hidden"
+                  />
+                </label>
+
+                {imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl('')}
+                    className="flex items-center gap-1 rounded-xl border border-red-200 bg-white px-2.5 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{t('common.removePhoto')}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+            {uploadError && (
+              <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{uploadError}</span>
+              </p>
+            )}
+          </div>
+
           <div>
             <label className="mb-1 block text-xs font-bold text-stone-600">
               {t('auth.shopName')}
@@ -147,7 +228,8 @@ export default function Settings({ shop, onSaveShop, onLogout }) {
 
           <button
             type="submit"
-            className="flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800 active:scale-[0.98]"
+            disabled={uploadingImg}
+            className="flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60"
           >
             {t('reports.saveSettings')}
           </button>

@@ -7,6 +7,7 @@ class ShopProfileUpsert(BaseModel):
     owner_name: str = Field(..., min_length=1, max_length=120)
     phone: str | None = Field(default="", max_length=20)
     upi_id: str | None = Field(default="", max_length=120)
+    image_url: str | None = Field(default=None, max_length=1000)
     language: Literal["en", "bn", "banglish"] = "en"
 
 
@@ -14,6 +15,7 @@ class ProductUpsert(BaseModel):
     id: str | None = None
     name: str = Field(..., min_length=1, max_length=160)
     barcode: str | None = Field(default=None, max_length=80)
+    image_url: str | None = Field(default=None, max_length=1000)
     unit: Literal["kg", "g", "L", "ml", "pcs", "pkt"] = "pcs"
     buying_price: float = Field(default=0, ge=0)
     selling_price: float = Field(..., ge=0)

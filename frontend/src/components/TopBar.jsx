@@ -48,8 +48,16 @@ export default function TopBar({
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3.5 py-2.5 sm:px-6 lg:px-8">
         {/* Mobile Brand */}
         <div className="flex min-w-0 items-center gap-2 md:hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700/80 ring-1 ring-white/20">
-            <Store className="h-5 w-5 text-amber-300" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-700/80 ring-1 ring-white/20">
+            {shop?.image_url ? (
+              <img
+                src={shop.image_url}
+                alt={shop.shop_name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Store className="h-5 w-5 text-amber-300" />
+            )}
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-bold leading-tight">

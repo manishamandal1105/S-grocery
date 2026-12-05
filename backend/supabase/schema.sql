@@ -12,6 +12,7 @@ CREATE TABLE shops (
   owner_name TEXT NOT NULL,
   phone TEXT,
   upi_id TEXT,
+  image_url TEXT,
   language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'bn', 'banglish')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -21,6 +22,7 @@ CREATE TABLE products (
   shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   barcode TEXT,
+  image_url TEXT,
   unit TEXT NOT NULL DEFAULT 'pcs', -- 'kg', 'g', 'L', 'ml', 'pcs', 'pkt'
   buying_price NUMERIC(10,2) NOT NULL DEFAULT 0,
   selling_price NUMERIC(10,2) NOT NULL,
@@ -339,3 +341,25 @@ GRANT EXECUTE ON FUNCTION create_bill_atomic(UUID, NUMERIC, NUMERIC, NUMERIC, JS
 GRANT EXECUTE ON FUNCTION add_khata_entry(UUID, TEXT, NUMERIC, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION add_supplier_entry(UUID, TEXT, NUMERIC, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION cancel_bill_atomic(UUID) TO authenticated;
+
+-- ============================================================
+-- PART F: SUPABASE STORAGE BUCKET (Shop & Product Images)
+-- ============================================================
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('shop-assets', 'shop-assets', true)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE POLICY "public_read_shop_assets" ON storage.objects
+  FOR SELECT USING (bucket_id = 'shop-assets');
+
+CREATE POLICY "owner_upload_shop_assets" ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'shop-assets' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+CREATE POLICY "owner_update_shop_assets" ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (bucket_id = 'shop-assets' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+CREATE POLICY "owner_delete_shop_assets" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'shop-assets' AND (storage.foldername(name))[1] = auth.uid()::text);

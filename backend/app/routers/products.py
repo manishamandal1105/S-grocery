@@ -165,6 +165,7 @@ async def upsert_product(
         "shop_id": user.id,
         "name": body.name.strip(),
         "barcode": body.barcode.strip() if body.barcode else None,
+        "image_url": body.image_url.strip() if body.image_url else None,
         "unit": body.unit,
         "buying_price": round(body.buying_price, 2),
         "selling_price": round(body.selling_price, 2),
@@ -176,18 +177,8 @@ async def upsert_product(
     if body.id:
         payload["id"] = body.id
 
-    try:
-        rows = await supabase_rest(
-            "POST",
-            "products",
-            user.token,
-            json_body=payload,
-            prefer="resolution=merge-duplicates,return=representation",
-        )
-        return rows[0] if rows else payload
-    except HTTPException as exc:
-        if "barcode" in str(exc.detail):
-            payload.pop("barcode", None)
+    for _ in range(3):
+        try:
             rows = await supabase_rest(
                 "POST",
                 "products",
@@ -196,7 +187,16 @@ async def upsert_product(
                 prefer="resolution=merge-duplicates,return=representation",
             )
             return rows[0] if rows else payload
-        raise
+        except HTTPException as exc:
+            err_msg = str(exc.detail)
+            if "barcode" in err_msg and "barcode" in payload:
+                payload.pop("barcode", None)
+                continue
+            if "image_url" in err_msg and "image_url" in payload:
+                payload.pop("image_url", None)
+                continue
+            raise
+    return payload
 
 
 @router.delete("/{product_id}")

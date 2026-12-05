@@ -302,6 +302,7 @@ export default function App() {
 
           {activeTab === 'inventory' && (
             <Inventory
+              shopId={shopId}
               products={bundle.products}
               initialFilter={inventoryFilter}
               initialAddBarcode={inventoryAddBarcode}
@@ -356,6 +357,7 @@ export default function App() {
 
           {activeTab === 'settings' && (
             <Settings
+              shopId={shopId}
               shop={bundle.shop}
               onSaveShop={async (profile) => {
                 await saveShopProfile(shopId, profile);
