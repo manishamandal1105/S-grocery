@@ -574,30 +574,40 @@ export async function lookupBarcodeProduct(barcode) {
     }
   }
 
-  try {
-    const resp = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
-        clean
-      )}.json?fields=product_name,product_name_en,brands,quantity`
-    );
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data?.status === 1 && data?.product) {
-        const raw = (data.product.product_name || data.product.product_name_en || '').trim();
-        const brand = (data.product.brands || '').split(',')[0].trim();
-        const qty = (data.product.quantity || '').trim();
-        const parts = [];
-        if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
-        if (raw) parts.push(raw);
-        if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
-        const fullName = parts.join(' ').trim();
-        if (fullName) {
-          return { barcode: clean, found: Boolean(raw), partial: !raw, name: fullName, source: 'openfoodfacts' };
+  for (const domain of ['world.openfoodfacts.org', 'world.openbeautyfacts.org']) {
+    try {
+      const resp = await fetch(
+        `https://${domain}/api/v2/product/${encodeURIComponent(
+          clean
+        )}.json?fields=product_name,product_name_en,brands,quantity,image_front_small_url`
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.status === 1 && data?.product) {
+          const raw = (data.product.product_name || data.product.product_name_en || '').trim();
+          const brand = (data.product.brands || '').split(',')[0].trim();
+          const qty = (data.product.quantity || '').trim();
+          const image_url = (data.product.image_front_small_url || '').trim() || null;
+          const parts = [];
+          if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
+          if (raw) parts.push(raw);
+          if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
+          const fullName = parts.join(' ').trim();
+          if (fullName) {
+            return {
+              barcode: clean,
+              found: Boolean(raw),
+              partial: !raw,
+              name: fullName,
+              image_url,
+              source: domain,
+            };
+          }
         }
       }
+    } catch {
+      // ignore network failure
     }
-  } catch {
-    // ignore network failure
   }
 
   return { barcode: clean, found: false, partial: false, name: '', source: 'not_found' };

@@ -79,12 +79,13 @@ export default function Inventory({
 
     setBarcodeLookupStatus('loading');
     const res = await lookupBarcodeProduct(cleanCode);
-    if (res?.name) {
+    if (res?.name || res?.image_url) {
       setForm((prev) => ({
         ...prev,
-        name: prev.name.trim() ? prev.name : res.name,
+        name: prev.name.trim() ? prev.name : res.name || '',
+        image_url: prev.image_url ? prev.image_url : res.image_url || '',
       }));
-      setBarcodeLookupStatus(res.found ? 'found' : 'hint');
+      setBarcodeLookupStatus(res.found ? 'found' : res.name ? 'hint' : 'not_found');
     } else {
       setBarcodeLookupStatus('not_found');
     }
