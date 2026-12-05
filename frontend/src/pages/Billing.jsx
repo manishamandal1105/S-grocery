@@ -24,6 +24,8 @@ import {
   Receipt,
   RotateCcw,
   ScanBarcode,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import LooseItemCalc from '../components/LooseItemCalc';
 import UpiQrModal from '../components/UpiQrModal';
@@ -36,6 +38,40 @@ import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { formatINR, formatQty, isToday } from '../utils/formatters';
 import { buildBillShareLink } from '../utils/whatsappLink';
 import { downloadBillReceiptPdf } from '../utils/pdfExport';
+import {
+  isSpeechSupported,
+  speakBillSummary,
+  stopSpeaking,
+} from '../utils/voiceSpeech';
+
+function VoiceToggleButton({ enabled, onToggle, labelOn, labelOff, compact = false }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={enabled ? labelOn : labelOff}
+      className={`flex items-center rounded-xl font-extrabold transition active:scale-95 ${
+        compact ? 'gap-1 px-2.5 py-1 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs'
+      } ${
+        enabled
+          ? 'bg-emerald-100 text-emerald-800'
+          : 'border border-stone-200 bg-stone-100 text-stone-600'
+      }`}
+    >
+      {enabled ? (
+        <>
+          <Volume2 className="h-3.5 w-3.5" />
+          <span>{labelOn}</span>
+        </>
+      ) : (
+        <>
+          <VolumeX className="h-3.5 w-3.5" />
+          <span>{labelOff}</span>
+        </>
+      )}
+    </button>
+  );
+}
 
 export default function Billing({
   shop,
@@ -88,6 +124,16 @@ export default function Billing({
   }, [initialMode, onClearInitialMode]);
 
   // Payment state
+  const [showPaymentStep, setShowPaymentStep] = useState(false);
+  const [voiceReadoutEnabled, setVoiceReadoutEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('gramin_bill_voice_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [isSpeakingBill, setIsSpeakingBill] = useState(false);
+  const speechSupported = useMemo(() => isSpeechSupported(), []);
   const [payMode, setPayMode] = useState('cash'); // 'cash' | 'upi' | 'baki' | 'split'
   const [customerId, setCustomerId] = useState('');
   const [splitCash, setSplitCash] = useState('');
@@ -95,6 +141,58 @@ export default function Billing({
   const [splitBaki, setSplitBaki] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, []);
+
+  useEffect(() => {
+    if (cart.length === 0 && showPaymentStep) {
+      setShowPaymentStep(false);
+      stopSpeaking();
+      setIsSpeakingBill(false);
+    }
+  }, [cart.length, showPaymentStep]);
+
+  const speakCurrentBill = () => {
+    speakBillSummary({
+      cart,
+      totalAmount,
+      lang: i18n.language,
+      onStart: () => setIsSpeakingBill(true),
+      onEnd: () => setIsSpeakingBill(false),
+    });
+  };
+
+  const toggleVoiceReadout = () => {
+    const next = !voiceReadoutEnabled;
+    setVoiceReadoutEnabled(next);
+    try {
+      localStorage.setItem('gramin_bill_voice_enabled', String(next));
+    } catch {
+      // ignore storage errors
+    }
+    if (!next) {
+      stopSpeaking();
+      setIsSpeakingBill(false);
+    } else if (showPaymentStep && cart.length > 0) {
+      speakBillSummary({
+        cart,
+        totalAmount,
+        lang: i18n.language,
+        onStart: () => setIsSpeakingBill(true),
+        onEnd: () => setIsSpeakingBill(false),
+      });
+    }
+  };
+
+  const handleProceedToPayment = () => {
+    setError('');
+    setShowPaymentStep(true);
+    if (voiceReadoutEnabled && speechSupported) {
+      speakCurrentBill();
+    }
+  };
 
   // Modals
   const [showUpiModal, setShowUpiModal] = useState(false);
@@ -335,6 +433,9 @@ export default function Billing({
       });
       setShowUpiModal(false);
       setPendingPayment(null);
+      setShowPaymentStep(false);
+      stopSpeaking();
+      setIsSpeakingBill(false);
       setCart([]);
       setSplitCash('');
       setSplitUpi('');
@@ -735,10 +836,91 @@ export default function Billing({
               </span>
             </div>
 
-            {/* Payment Modes */}
-            <div className="mt-4">
-              <p className="mb-2 text-xs font-bold text-stone-600">{t('billing.paymentMode')}</p>
-              <div className="grid grid-cols-4 gap-2">
+            {/* Step 1: Proceed to Payment + Voice Toggle OR Step 2: Payment Modes & Save */}
+            {!showPaymentStep ? (
+              <div className="mt-4 space-y-2.5">
+                {speechSupported && (
+                  <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-2">
+                    <span className="text-xs font-bold text-stone-600">
+                      {t('billing.voiceSummaryLabel')}
+                    </span>
+                    <VoiceToggleButton
+                      enabled={voiceReadoutEnabled}
+                      onToggle={toggleVoiceReadout}
+                      labelOn={t('billing.voiceOn')}
+                      labelOff={t('billing.voiceOff')}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleProceedToPayment}
+                  className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-4 py-3.5 text-base font-extrabold text-white shadow-md hover:bg-emerald-800 active:scale-[0.98]"
+                >
+                  <span>{t('billing.proceedToPayment')}</span>
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Payment Modes Header + Voice On/Off & Replay Controls */}
+                <div className="mt-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-bold text-stone-600">{t('billing.paymentMode')}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowPaymentStep(false);
+                          stopSpeaking();
+                          setIsSpeakingBill(false);
+                        }}
+                        className="rounded-lg bg-stone-100 px-2 py-0.5 text-[11px] font-bold text-stone-600 hover:bg-stone-200"
+                      >
+                        {t('billing.hidePayment')}
+                      </button>
+                    </div>
+
+                    {speechSupported && (
+                      <div className="flex items-center gap-1.5">
+                        {voiceReadoutEnabled && (
+                          <button
+                            type="button"
+                            onClick={
+                              isSpeakingBill
+                                ? () => {
+                                    stopSpeaking();
+                                    setIsSpeakingBill(false);
+                                  }
+                                : speakCurrentBill
+                            }
+                            className={`flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-extrabold transition active:scale-95 ${
+                              isSpeakingBill
+                                ? 'animate-pulse bg-amber-100 text-amber-900'
+                                : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                            }`}
+                          >
+                            <Volume2 className="h-3.5 w-3.5" />
+                            <span>
+                              {isSpeakingBill
+                                ? t('billing.speakingNow')
+                                : t('billing.speakAgain')}
+                            </span>
+                          </button>
+                        )}
+                        <VoiceToggleButton
+                          enabled={voiceReadoutEnabled}
+                          onToggle={toggleVoiceReadout}
+                          labelOn={t('billing.voiceOn')}
+                          labelOff={t('billing.voiceOff')}
+                          compact
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2">
                 {[
                   { id: 'cash', label: t('billing.cash'), icon: Wallet },
                   { id: 'upi', label: t('billing.upi'), icon: QrCode },
@@ -881,6 +1063,8 @@ export default function Billing({
                 </>
               )}
             </button>
+              </>
+            )}
           </>
         )}
       </section>

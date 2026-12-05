@@ -136,7 +136,14 @@
     "voiceSearch": "ভয়েস সার্চ",
     "voiceListening": "শুনছি... জিনিসের নাম বলুন",
     "voiceUnsupported": "এই ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না। Chrome ব্যবহার করুন।",
-    "voiceError": "স্পষ্ট শোনা যায়নি। আবার মাইকে ট্যাপ করে বলুন।"
+    "voiceError": "স্পষ্ট শোনা যায়নি। আবার মাইকে ট্যাপ করে বলুন।",
+    "proceedToPayment": "পেমেন্ট করুন",
+    "hidePayment": "পেছনে যান",
+    "voiceSummaryLabel": "ভয়েস বিল শোনান",
+    "voiceOn": "ভয়েস চালু",
+    "voiceOff": "ভয়েস বন্ধ",
+    "speakAgain": "আবার বলুন",
+    "speakingNow": "বলছে..."
   },
   "khata": {
     "title": "ডিজিটাল বাকি খাতা",

@@ -136,7 +136,14 @@
     "voiceSearch": "Voice Search",
     "voiceListening": "Listening... speak item name",
     "voiceUnsupported": "Voice search is not supported in this browser. Please use Chrome.",
-    "voiceError": "Could not hear clearly. Please tap mic and try again."
+    "voiceError": "Could not hear clearly. Please tap mic and try again.",
+    "proceedToPayment": "Proceed to Payment",
+    "hidePayment": "Back",
+    "voiceSummaryLabel": "Voice Bill Readout",
+    "voiceOn": "Voice On",
+    "voiceOff": "Voice Off",
+    "speakAgain": "Repeat",
+    "speakingNow": "Speaking..."
   },
   "khata": {
     "title": "Customer Credit Ledger",

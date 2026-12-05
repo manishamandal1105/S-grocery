@@ -136,7 +136,14 @@
     "voiceSearch": "Voice Search",
     "voiceListening": "Shunchi... jinis-er naam bolun",
     "voiceUnsupported": "Ei browser-e voice search kaj korche na. Chrome use korun.",
-    "voiceError": "Thik shona jayni. Abar mic tap kore bolun."
+    "voiceError": "Thik shona jayni. Abar mic tap kore bolun.",
+    "proceedToPayment": "Payment-e Jan",
+    "hidePayment": "Pechone Jan",
+    "voiceSummaryLabel": "Voice Bill Readout",
+    "voiceOn": "Voice On",
+    "voiceOff": "Voice Off",
+    "speakAgain": "Abar Bolun",
+    "speakingNow": "Bolche..."
   },
   "khata": {
     "title": "Digital Baki Khata",
