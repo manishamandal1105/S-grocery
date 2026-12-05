@@ -278,6 +278,56 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION cancel_bill_atomic(
+  p_bill_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+  v_shop_id UUID := auth.uid();
+  v_bill RECORD;
+  v_item RECORD;
+BEGIN
+  IF v_shop_id IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT id, customer_id, baki_amount INTO v_bill
+  FROM bills
+  WHERE id = p_bill_id AND shop_id = v_shop_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Bill not found';
+  END IF;
+
+  -- Restore deducted product stock quantities
+  FOR v_item IN
+    SELECT product_id, qty FROM bill_items
+    WHERE bill_id = p_bill_id AND product_id IS NOT NULL
+  LOOP
+    UPDATE products
+    SET stock_qty = stock_qty + v_item.qty, updated_at = NOW()
+    WHERE id = v_item.product_id AND shop_id = v_shop_id;
+  END LOOP;
+
+  -- Reverse added customer Baki & khata ledger entry
+  IF v_bill.baki_amount > 0 AND v_bill.customer_id IS NOT NULL THEN
+    UPDATE customers
+    SET current_baki = GREATEST(0, current_baki - v_bill.baki_amount)
+    WHERE id = v_bill.customer_id AND shop_id = v_shop_id;
+
+    DELETE FROM khata_transactions
+    WHERE bill_id = p_bill_id AND shop_id = v_shop_id;
+  END IF;
+
+  DELETE FROM bills
+  WHERE id = p_bill_id AND shop_id = v_shop_id;
+END;
+$$;
+
 -- ============================================================
 -- PART E: PERMISSIONS FOR AUTHENTICATED SHOP OWNER
 -- ============================================================
@@ -286,3 +336,4 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authentic
 GRANT EXECUTE ON FUNCTION create_bill_atomic(UUID, NUMERIC, NUMERIC, NUMERIC, JSONB) TO authenticated;
 GRANT EXECUTE ON FUNCTION add_khata_entry(UUID, TEXT, NUMERIC, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION add_supplier_entry(UUID, TEXT, NUMERIC, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION cancel_bill_atomic(UUID) TO authenticated;

@@ -11,6 +11,7 @@ import {
   deleteProduct,
   saveCustomer,
   createBillAtomic,
+  cancelBillAtomic,
   addKhataEntry,
   saveSupplier,
   addSupplierEntry,
@@ -266,6 +267,10 @@ export default function App() {
                 });
                 await refreshLocal(shopId);
                 return res;
+              }}
+              onCancelBill={async (bill, items) => {
+                await cancelBillAtomic(shopId, bill, items);
+                await refreshLocal(shopId);
               }}
               onQuickAddCustomer={async (custData) => {
                 const created = await saveCustomer(shopId, custData);

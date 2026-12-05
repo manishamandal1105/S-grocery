@@ -123,7 +123,10 @@
     "historyBillsCount": "{{count}} ti bill",
     "historySearch": "Kreta-r naam ba phone diye bill khunjun...",
     "historyEmpty": "Ei somoy-e kono bill pawa jayni.",
-    "noCachedItems": "Item details pawa jayni."
+    "noCachedItems": "Item details pawa jayni.",
+    "cancelBill": "Bill Batil Korun",
+    "cancellingBill": "Batil hocche...",
+    "confirmCancelBill": "Ei bill-ta batil korben? Stock ar baki ager obosthay phire jabe."
   },
   "khata": {
     "title": "Digital Baki Khata",

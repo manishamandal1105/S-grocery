@@ -22,6 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   Receipt,
+  RotateCcw,
 } from 'lucide-react';
 import LooseItemCalc from '../components/LooseItemCalc';
 import UpiQrModal from '../components/UpiQrModal';
@@ -38,6 +39,7 @@ export default function Billing({
   initialMode = null,
   onClearInitialMode,
   onCreateBill,
+  onCancelBill,
   onQuickAddCustomer,
 }) {
   const { t, i18n } = useTranslation();
@@ -52,6 +54,7 @@ export default function Billing({
   const [historyFilter, setHistoryFilter] = useState('today'); // 'today' | 'week' | 'month' | 'all'
   const [historySearch, setHistorySearch] = useState('');
   const [expandedBillId, setExpandedBillId] = useState(null);
+  const [cancellingBillId, setCancellingBillId] = useState(null);
 
   useEffect(() => {
     if (initialMode === 'history') {
@@ -966,12 +969,12 @@ export default function Billing({
                           <p className="text-[11px] text-stone-400">{t('billing.noCachedItems')}</p>
                         )}
 
-                        <div className="mt-3 grid grid-cols-2 gap-2">
+                        <div className="mt-3 grid grid-cols-3 gap-2">
                           <a
                             href={waUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex min-h-[38px] items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white active:scale-95"
+                            className="flex min-h-[38px] items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2 py-1.5 text-[11px] font-bold text-white active:scale-95"
                           >
                             <Share2 className="h-3.5 w-3.5" />
                             <span>WhatsApp</span>
@@ -986,10 +989,34 @@ export default function Billing({
                                 customer: cust,
                               })
                             }
-                            className="flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 active:scale-95"
+                            className="flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-stone-300 bg-white px-2 py-1.5 text-[11px] font-bold text-stone-700 active:scale-95"
                           >
                             <FileDown className="h-3.5 w-3.5 text-emerald-700" />
                             <span>PDF</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={cancellingBillId === bill.id}
+                            onClick={async () => {
+                              if (!onCancelBill || !window.confirm(t('billing.confirmCancelBill'))) {
+                                return;
+                              }
+                              setCancellingBillId(bill.id);
+                              try {
+                                await onCancelBill(bill, itemsForBill);
+                                setExpandedBillId(null);
+                              } finally {
+                                setCancellingBillId(null);
+                              }
+                            }}
+                            className="flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100 active:scale-95 disabled:opacity-50"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span className="truncate">
+                              {cancellingBillId === bill.id
+                                ? t('billing.cancellingBill')
+                                : t('billing.cancelBill')}
+                            </span>
                           </button>
                         </div>
                       </div>

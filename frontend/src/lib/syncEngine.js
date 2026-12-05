@@ -89,6 +89,8 @@ async function executeViaFastApi(action, payload) {
       return apiRequest('POST', '/api/customers', payload);
     case 'CREATE_BILL':
       return apiRequest('POST', '/api/bills', payload);
+    case 'CANCEL_BILL':
+      return apiRequest('DELETE', `/api/bills/${payload.id}`);
     case 'ADD_KHATA_ENTRY':
       return apiRequest('POST', '/api/khata/entry', payload);
     case 'UPSERT_SUPPLIER':
@@ -151,6 +153,13 @@ export async function executeRemoteAction(action, payload, shopId) {
         p_upi_paid: Number(payload.upi_paid || 0),
         p_baki_amount: Number(payload.baki_amount || 0),
         p_items: payload.items,
+      });
+      if (error) throw error;
+      break;
+    }
+    case 'CANCEL_BILL': {
+      const { error } = await supabase.rpc('cancel_bill_atomic', {
+        p_bill_id: payload.id,
       });
       if (error) throw error;
       break;

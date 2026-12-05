@@ -123,7 +123,10 @@
     "historyBillsCount": "{{count}} bills",
     "historySearch": "Search bill by customer name or phone...",
     "historyEmpty": "No bills found for this period.",
-    "noCachedItems": "No item details cached."
+    "noCachedItems": "No item details cached.",
+    "cancelBill": "Cancel Bill",
+    "cancellingBill": "Cancelling...",
+    "confirmCancelBill": "Cancel this bill? Deducted stock and any customer credit will be reversed."
   },
   "khata": {
     "title": "Customer Credit Ledger",

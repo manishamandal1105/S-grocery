@@ -410,7 +410,51 @@ export async function createBillAtomic({
   };
 
   await runOrQueue('CREATE_BILL', rpcPayload, shopId);
+  if (canSyncOnline()) {
+    try {
+      await syncFromCloud(shopId);
+    } catch {
+      // ignore background refresh errors
+    }
+  }
   return { bill, items: createdItems };
+}
+
+export async function cancelBillAtomic(shopId, bill, items = []) {
+  const now = new Date().toISOString();
+
+  // 1. Restore deducted stock quantities in local Dexie cache
+  for (const item of items) {
+    if (!item.product_id) continue;
+    const prod = await db.products.get(item.product_id);
+    if (prod) {
+      await db.products.put({
+        ...prod,
+        stock_qty: Number((Number(prod.stock_qty || 0) + Number(item.qty || 0)).toFixed(3)),
+        updated_at: now,
+      });
+    }
+  }
+
+  // 2. Reverse customer Baki & khata transaction in local Dexie cache
+  const bakiAmt = Number(bill.baki_amount || 0);
+  if (bakiAmt > 0 && bill.customer_id) {
+    const cust = await db.customers.get(bill.customer_id);
+    if (cust) {
+      await db.customers.put({
+        ...cust,
+        current_baki: Math.max(0, Number((Number(cust.current_baki || 0) - bakiAmt).toFixed(2))),
+      });
+    }
+    await db.khata_transactions.where('bill_id').equals(bill.id).delete();
+  }
+
+  // 3. Remove bill & bill_items from Dexie
+  await db.bill_items.where('bill_id').equals(bill.id).delete();
+  await db.bills.delete(bill.id);
+
+  // 4. Sync cancellation to FastAPI / Supabase
+  await runOrQueue('CANCEL_BILL', { id: bill.id }, shopId);
 }
 
 export async function addKhataEntry({ shopId, customerId, type, amount, note }) {
