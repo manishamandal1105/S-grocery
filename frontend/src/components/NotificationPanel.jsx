@@ -5,6 +5,7 @@ import {
   BellRing,
   BellOff,
   CheckCheck,
+  Trash2,
   X,
   AlertTriangle,
   Clock,
@@ -54,6 +55,7 @@ export default function NotificationPanel({
   readIds,
   unreadCount = 0,
   onMarkAllRead,
+  onClearAll,
   onSelectNotification,
   pushSupported = false,
   permission = 'default',
@@ -84,10 +86,10 @@ export default function NotificationPanel({
         className="fixed right-3 top-14 z-50 w-[calc(100vw-24px)] max-w-sm overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-2xl sm:right-6 lg:right-8"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-emerald-700" />
-            <h3 className="text-sm font-extrabold text-stone-900">
+        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-4 py-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Bell className="h-4 w-4 shrink-0 text-emerald-700" />
+            <h3 className="truncate text-sm font-extrabold text-stone-900">
               {t('notifications.title')}
             </h3>
             {unreadCount > 0 && (
@@ -97,8 +99,20 @@ export default function NotificationPanel({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close notifications"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600 hover:bg-stone-200"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Quick Actions Bar: Mark All Read & Clear All */}
+        {notifications.length > 0 && (
+          <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-4 py-2">
+            {unreadCount > 0 ? (
               <button
                 type="button"
                 onClick={onMarkAllRead}
@@ -107,23 +121,26 @@ export default function NotificationPanel({
                 <CheckCheck className="h-3.5 w-3.5" />
                 <span>{t('notifications.markAllRead')}</span>
               </button>
+            ) : (
+              <span />
             )}
+
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Close notifications"
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-100 text-stone-600 hover:bg-stone-200"
+              onClick={onClearAll}
+              className="flex items-center gap-1 rounded-xl bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100"
             >
-              <X className="h-3.5 w-3.5" />
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{t('notifications.clearAll')}</span>
             </button>
           </div>
-        </div>
+        )}
 
         {/* Instant & Background Web Push Controls */}
         {pushSupported && (
           <div className="border-b border-stone-100 bg-stone-50 px-4 py-2.5">
             {permission === 'denied' ? (
-              <p className="text-[11px] font-semibold text-amber-800">
+              <p className="text-[11px] font-semibold leading-snug text-amber-800">
                 {t('notifications.permissionBlocked')}
               </p>
             ) : pushSubscribed || permission === 'granted' ? (

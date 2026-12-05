@@ -1,6 +1,7 @@
 import { daysUntil, daysSince, formatINR, formatQty } from './formatters';
 
 const READ_STORAGE_KEY = 'gramin_read_notification_ids';
+const CLEARED_STORAGE_KEY = 'gramin_cleared_notification_ids';
 const NOTIFIED_SESSION_KEY = 'gramin_browser_notified_ids';
 
 const SEVERITY_ORDER = {
@@ -127,6 +128,25 @@ export function saveReadNotificationIds(idSet) {
   try {
     const list = Array.from(idSet).slice(-200);
     localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getClearedNotificationIds() {
+  try {
+    const raw = localStorage.getItem(CLEARED_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveClearedNotificationIds(idSet) {
+  try {
+    const list = Array.from(idSet).slice(-300);
+    localStorage.setItem(CLEARED_STORAGE_KEY, JSON.stringify(list));
   } catch {
     // ignore storage errors
   }

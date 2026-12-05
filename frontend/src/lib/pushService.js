@@ -2,17 +2,20 @@ import { apiRequest, isApiConfigured } from './apiClient';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { showInstantBrowserNotification } from '../utils/notifications';
 
+export function isNotificationApiSupported() {
+  return typeof window !== 'undefined' && 'Notification' in window;
+}
+
 export function isWebPushSupported() {
   return (
-    typeof window !== 'undefined' &&
-    'Notification' in window &&
+    isNotificationApiSupported() &&
     'serviceWorker' in navigator &&
     'PushManager' in window
   );
 }
 
 export function getNotificationPermission() {
-  if (typeof window === 'undefined' || !('Notification' in window)) {
+  if (!isNotificationApiSupported()) {
     return 'unsupported';
   }
   return Notification.permission;
@@ -68,72 +71,111 @@ export async function getCurrentPushSubscription() {
   }
 }
 
-export async function subscribeToWebPush(shopId) {
-  if (!isWebPushSupported()) {
-    throw new Error('Web Push is not supported in this browser.');
+export async function subscribeToWebPush(
+  shopId,
+  { welcomeTitle = 'Gramin Dokan', welcomeBody = 'Alerts enabled!' } = {}
+) {
+  if (!isNotificationApiSupported()) {
+    throw new Error('Browser notifications are not supported on this device.');
   }
 
-  const permission = await Notification.requestPermission();
+  // Must invoke synchronously inside the user click gesture before any await
+  const permission =
+    Notification.permission === 'granted'
+      ? 'granted'
+      : await Notification.requestPermission();
+
   if (permission !== 'granted') {
-    throw new Error('Notification permission denied.');
-  }
-
-  const vapidPublicKey = await resolveVapidPublicKey();
-  const reg = await Promise.race([
-    navigator.serviceWorker.ready,
-    new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
-  ]);
-
-  // If SW + VAPID key available, subscribe to real background Web Push
-  if (reg?.pushManager && vapidPublicKey) {
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-      });
-    }
-
-    const endpoint = sub.endpoint;
-    const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
-    const auth = arrayBufferToBase64Url(sub.getKey('auth'));
-    const payload = {
-      endpoint,
-      p256dh,
-      auth,
-      user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+    return {
+      subscribed: false,
+      permission,
+      mode: permission,
+      endpoint: null,
     };
-
-    if (isApiConfigured) {
-      try {
-        await apiRequest('POST', '/api/notifications/subscribe', payload);
-      } catch {
-        // fall through to direct Supabase upsert
-      }
-    }
-
-    if (isSupabaseConfigured && supabase && shopId) {
-      try {
-        await supabase.from('push_subscriptions').upsert(
-          {
-            shop_id: shopId,
-            endpoint,
-            p256dh,
-            auth,
-            user_agent: payload.user_agent.slice(0, 240),
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'endpoint' }
-        );
-      } catch {
-        // ignore if SQL migration not run yet
-      }
-    }
-
-    return { subscribed: true, mode: 'web_push', endpoint };
   }
 
-  return { subscribed: true, mode: 'browser_only', endpoint: null };
+  // Immediately fire a visible native notification popup as soon as permission is granted
+  await showInstantBrowserNotification({
+    title: welcomeTitle,
+    body: welcomeBody,
+    tag: 'gramin-welcome',
+  });
+
+  if (!isWebPushSupported()) {
+    return {
+      subscribed: false,
+      permission: 'granted',
+      mode: 'browser_only',
+      endpoint: null,
+    };
+  }
+
+  try {
+    const [vapidPublicKey, reg] = await Promise.all([
+      resolveVapidPublicKey(),
+      Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
+      ]),
+    ]);
+
+    if (reg?.pushManager && vapidPublicKey) {
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+      }
+
+      const endpoint = sub.endpoint;
+      const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
+      const auth = arrayBufferToBase64Url(sub.getKey('auth'));
+      const payload = {
+        endpoint,
+        p256dh,
+        auth,
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      };
+
+      if (isApiConfigured) {
+        try {
+          await apiRequest('POST', '/api/notifications/subscribe', payload);
+        } catch {
+          // fall through to direct Supabase upsert
+        }
+      }
+
+      if (isSupabaseConfigured && supabase && shopId) {
+        try {
+          await supabase.from('push_subscriptions').upsert(
+            {
+              shop_id: shopId,
+              endpoint,
+              p256dh,
+              auth,
+              user_agent: payload.user_agent.slice(0, 240),
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'endpoint' }
+          );
+        } catch {
+          // ignore if SQL migration not run yet
+        }
+      }
+
+      return { subscribed: true, permission: 'granted', mode: 'web_push', endpoint };
+    }
+  } catch {
+    // PushManager failed (e.g. emulator or unsupported push service), instant alerts still work
+  }
+
+  return {
+    subscribed: false,
+    permission: 'granted',
+    mode: 'browser_only',
+    endpoint: null,
+  };
 }
 
 export async function unsubscribeFromWebPush(shopId) {

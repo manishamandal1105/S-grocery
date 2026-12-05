@@ -7,12 +7,14 @@ import {
   buildShopNotifications,
   getReadNotificationIds,
   saveReadNotificationIds,
+  getClearedNotificationIds,
+  saveClearedNotificationIds,
   hasAlreadyBrowserNotified,
   markBrowserNotified,
   showInstantBrowserNotification,
 } from './utils/notifications';
 import {
-  isWebPushSupported,
+  isNotificationApiSupported,
   getNotificationPermission,
   getCurrentPushSubscription,
   subscribeToWebPush,
@@ -71,13 +73,24 @@ export default function App() {
   const [readNotificationIds, setReadNotificationIds] = useState(() =>
     getReadNotificationIds()
   );
-  const [pushSupported] = useState(() => isWebPushSupported());
+  const [clearedNotificationIds, setClearedNotificationIds] = useState(() =>
+    getClearedNotificationIds()
+  );
+  const [pushSupported] = useState(() => isNotificationApiSupported());
   const [notificationPermission, setNotificationPermission] = useState(() =>
     getNotificationPermission()
   );
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushFeedback, setPushFeedback] = useState('');
+  const [popupToast, setPopupToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  const showPopupToast = (title, body) => {
+    setPopupToast({ title, body });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setPopupToast(null), 4500);
+  };
 
   const [syncState, setSyncState] = useState({
     online: typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -107,8 +120,8 @@ export default function App() {
         customers: bundle.customers,
         syncState,
         t,
-      }),
-    [bundle.products, bundle.customers, syncState, t]
+      }).filter((n) => !clearedNotificationIds.has(n.id)),
+    [bundle.products, bundle.customers, syncState, t, clearedNotificationIds]
   );
 
   const unreadNotifications = useMemo(
@@ -156,6 +169,13 @@ export default function App() {
     saveReadNotificationIds(next);
   };
 
+  const handleClearAllNotifications = () => {
+    const nextCleared = new Set(clearedNotificationIds);
+    notifications.forEach((n) => nextCleared.add(n.id));
+    setClearedNotificationIds(nextCleared);
+    saveClearedNotificationIds(nextCleared);
+  };
+
   const handleSelectNotification = (item) => {
     const next = new Set(readNotificationIds);
     next.add(item.id);
@@ -175,11 +195,23 @@ export default function App() {
   const handleEnablePush = async () => {
     setPushBusy(true);
     setPushFeedback('');
+    const appTitle = bundle.shop?.shop_name || t('app.name');
+    const welcomeMsg = t('notifications.pushEnabledSuccess');
     try {
-      const res = await subscribeToWebPush(shopId);
-      setNotificationPermission(getNotificationPermission());
-      setPushSubscribed(res.mode === 'web_push');
-      setPushFeedback(t('notifications.pushEnabledSuccess'));
+      const res = await subscribeToWebPush(shopId, {
+        welcomeTitle: appTitle,
+        welcomeBody: welcomeMsg,
+      });
+      setNotificationPermission(res.permission || getNotificationPermission());
+      if (res.permission === 'granted') {
+        setPushSubscribed(res.mode === 'web_push');
+        setPushFeedback(welcomeMsg);
+        showPopupToast(appTitle, welcomeMsg);
+      } else if (res.permission === 'denied') {
+        setPushFeedback(t('notifications.permissionBlocked'));
+      } else {
+        setPushFeedback(t('notifications.permissionDismissed'));
+      }
     } catch (err) {
       setNotificationPermission(getNotificationPermission());
       setPushFeedback(err?.message || t('notifications.permissionBlocked'));
@@ -203,12 +235,15 @@ export default function App() {
   const handleTestPush = async () => {
     setPushBusy(true);
     setPushFeedback('');
+    const appTitle = bundle.shop?.shop_name || t('app.name');
+    const msg = t('notifications.pushEnabledSuccess');
     try {
       await triggerTestNotification({
-        title: bundle.shop?.shop_name || t('app.name'),
-        body: t('notifications.pushEnabledSuccess'),
+        title: appTitle,
+        body: msg,
       });
       setPushFeedback(t('notifications.testSent'));
+      showPopupToast(appTitle, msg);
     } finally {
       setPushBusy(false);
     }
@@ -530,6 +565,24 @@ export default function App() {
         </main>
       </div>
 
+      {popupToast && (
+        <div
+          role="status"
+          onClick={() => setPopupToast(null)}
+          className="fixed right-3 top-16 z-[60] flex max-w-xs cursor-pointer items-start gap-2.5 rounded-2xl border border-emerald-200 bg-white px-4 py-3 shadow-2xl sm:right-6 lg:right-8"
+        >
+          <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-600 animate-pulse" />
+          <div className="min-w-0">
+            <p className="truncate text-xs font-extrabold text-stone-900">
+              {popupToast.title}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-emerald-700">
+              {popupToast.body}
+            </p>
+          </div>
+        </div>
+      )}
+
       <NotificationPanel
         isOpen={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
@@ -537,6 +590,7 @@ export default function App() {
         readIds={readNotificationIds}
         unreadCount={unreadNotifications}
         onMarkAllRead={handleMarkAllRead}
+        onClearAll={handleClearAllNotifications}
         onSelectNotification={handleSelectNotification}
         pushSupported={pushSupported}
         permission={notificationPermission}
