@@ -38,6 +38,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [inventoryFilter, setInventoryFilter] = useState('all');
+  const [inventoryAddBarcode, setInventoryAddBarcode] = useState('');
   const [billingInitialMode, setBillingInitialMode] = useState(null);
 
   const [syncState, setSyncState] = useState({
@@ -174,8 +175,9 @@ export default function App() {
   };
 
   const handleNavigate = (tab, options = {}) => {
-    if (tab === 'inventory' && options.filter) {
-      setInventoryFilter(options.filter);
+    if (tab === 'inventory') {
+      if (options.filter) setInventoryFilter(options.filter);
+      if (options.addBarcode) setInventoryAddBarcode(options.addBarcode);
     }
     if (tab === 'billing') {
       setBillingInitialMode(options.openHistory ? 'history' : 'pos');
@@ -272,6 +274,7 @@ export default function App() {
                 await cancelBillAtomic(shopId, bill, items);
                 await refreshLocal(shopId);
               }}
+              onAddScannedProduct={(code) => handleNavigate('inventory', { addBarcode: code })}
               onQuickAddCustomer={async (custData) => {
                 const created = await saveCustomer(shopId, custData);
                 await refreshLocal(shopId);
@@ -301,7 +304,9 @@ export default function App() {
             <Inventory
               products={bundle.products}
               initialFilter={inventoryFilter}
+              initialAddBarcode={inventoryAddBarcode}
               onClearInitialFilter={() => setInventoryFilter('all')}
+              onClearInitialAddBarcode={() => setInventoryAddBarcode('')}
               onSaveProduct={async (prodData) => {
                 await upsertProduct(shopId, prodData);
                 await refreshLocal(shopId);

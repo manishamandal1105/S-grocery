@@ -12,6 +12,7 @@ import {
   ScanBarcode,
 } from 'lucide-react';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
+import { lookupBarcodeProduct } from '../lib/dataService';
 import { formatINR, formatQty, daysUntil } from '../utils/formatters';
 
 const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'pkt'];
@@ -31,7 +32,9 @@ const EMPTY_FORM = {
 export default function Inventory({
   products = [],
   initialFilter = 'all',
+  initialAddBarcode = '',
   onClearInitialFilter,
+  onClearInitialAddBarcode,
   onSaveProduct,
   onRestockProduct,
   onDeleteProduct,
@@ -44,11 +47,40 @@ export default function Inventory({
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [showBarcodeScan, setShowBarcodeScan] = useState(false);
+  const [barcodeLookupStatus, setBarcodeLookupStatus] = useState(''); // '' | 'loading' | 'found' | 'hint' | 'not_found'
 
   // Restock Modal
   const [restockItem, setRestockItem] = useState(null);
   const [restockQty, setRestockQty] = useState('');
   const [restockBuyPrice, setRestockBuyPrice] = useState('');
+
+  const handleBarcodeLookup = async (code, forceOpenForm = false) => {
+    const cleanCode = String(code || '').trim();
+    if (!cleanCode) return;
+
+    if (forceOpenForm) {
+      setForm({ ...EMPTY_FORM, barcode: cleanCode, unit: 'pkt' });
+      setShowForm(true);
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        barcode: cleanCode,
+        unit: !prev.id && prev.unit === 'kg' && !prev.name ? 'pkt' : prev.unit,
+      }));
+    }
+
+    setBarcodeLookupStatus('loading');
+    const res = await lookupBarcodeProduct(cleanCode);
+    if (res?.name) {
+      setForm((prev) => ({
+        ...prev,
+        name: prev.name.trim() ? prev.name : res.name,
+      }));
+      setBarcodeLookupStatus(res.found ? 'found' : 'hint');
+    } else {
+      setBarcodeLookupStatus('not_found');
+    }
+  };
 
   useEffect(() => {
     if (initialFilter) {
@@ -56,6 +88,13 @@ export default function Inventory({
       if (onClearInitialFilter) onClearInitialFilter();
     }
   }, [initialFilter, onClearInitialFilter]);
+
+  useEffect(() => {
+    if (initialAddBarcode) {
+      handleBarcodeLookup(initialAddBarcode, true);
+      if (onClearInitialAddBarcode) onClearInitialAddBarcode();
+    }
+  }, [initialAddBarcode, onClearInitialAddBarcode]);
 
   const counts = useMemo(() => {
     const low = products.filter(
@@ -93,10 +132,12 @@ export default function Inventory({
 
   const openAdd = () => {
     setForm(EMPTY_FORM);
+    setBarcodeLookupStatus('');
     setShowForm(true);
   };
 
   const openEdit = (p) => {
+    setBarcodeLookupStatus('');
     setForm({
       id: p.id,
       name: p.name,
@@ -350,6 +391,26 @@ export default function Inventory({
                     <span>{t('inventory.scanBtn')}</span>
                   </button>
                 </div>
+                {barcodeLookupStatus === 'loading' && (
+                  <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                    {t('inventory.lookingUpBarcode')}
+                  </p>
+                )}
+                {barcodeLookupStatus === 'found' && (
+                  <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                    ✓ {t('inventory.barcodeAutoFilled')}
+                  </p>
+                )}
+                {barcodeLookupStatus === 'hint' && (
+                  <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                    {t('inventory.barcodeBrandHint')}
+                  </p>
+                )}
+                {barcodeLookupStatus === 'not_found' && (
+                  <p className="mt-1 text-[11px] text-stone-500">
+                    {t('inventory.barcodeNotInPublicDb')}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -529,8 +590,8 @@ export default function Inventory({
       <BarcodeScannerModal
         isOpen={showBarcodeScan}
         onScan={(code) => {
-          setForm((prev) => ({ ...prev, barcode: code }));
           setShowBarcodeScan(false);
+          handleBarcodeLookup(code, false);
         }}
         onClose={() => setShowBarcodeScan(false)}
       />

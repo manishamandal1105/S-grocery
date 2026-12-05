@@ -555,3 +555,48 @@ export async function addExpense({ shopId, title, amount, expenseDate }) {
   await runOrQueue('ADD_EXPENSE', record, shopId);
   return record;
 }
+
+export async function lookupBarcodeProduct(barcode) {
+  const clean = String(barcode || '').trim();
+  if (!clean) return { found: false, name: '' };
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { found: false, name: '', source: 'offline' };
+  }
+
+  if (isApiConfigured) {
+    try {
+      return await apiRequest('GET', `/api/products/lookup/${encodeURIComponent(clean)}`);
+    } catch {
+      // Fall through to public OpenFoodFacts lookup
+    }
+  }
+
+  try {
+    const resp = await fetch(
+      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
+        clean
+      )}.json?fields=product_name,product_name_en,brands,quantity`
+    );
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data?.status === 1 && data?.product) {
+        const raw = (data.product.product_name || data.product.product_name_en || '').trim();
+        const brand = (data.product.brands || '').split(',')[0].trim();
+        const qty = (data.product.quantity || '').trim();
+        const parts = [];
+        if (brand && !raw.toLowerCase().includes(brand.toLowerCase())) parts.push(brand);
+        if (raw) parts.push(raw);
+        if (qty && !raw.toLowerCase().includes(qty.toLowerCase())) parts.push(qty);
+        const fullName = parts.join(' ').trim();
+        if (fullName) {
+          return { barcode: clean, found: Boolean(raw), partial: !raw, name: fullName, source: 'openfoodfacts' };
+        }
+      }
+    }
+  } catch {
+    // ignore network failure
+  }
+
+  return { barcode: clean, found: false, partial: false, name: '', source: 'not_found' };
+}

@@ -42,6 +42,7 @@ export default function Billing({
   onClearInitialMode,
   onCreateBill,
   onCancelBill,
+  onAddScannedProduct,
   onQuickAddCustomer,
 }) {
   const { t, i18n } = useTranslation();
@@ -53,6 +54,7 @@ export default function Billing({
   const [lastAddedName, setLastAddedName] = useState('');
   const [showScanner, setShowScanner] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
+  const [unknownScannedCode, setUnknownScannedCode] = useState('');
 
   // History filter state
   const [historyFilter, setHistoryFilter] = useState('today'); // 'today' | 'week' | 'month' | 'all'
@@ -188,8 +190,10 @@ export default function Billing({
     const cleanCode = String(code || '').trim();
     const matched = products.find((p) => p.barcode && p.barcode.trim() === cleanCode);
     if (matched) {
+      setUnknownScannedCode('');
       handleTapProduct(matched);
     } else {
+      setUnknownScannedCode(cleanCode);
       setScanNotice(t('billing.barcodeNotFound', { code: cleanCode }));
     }
   };
@@ -536,8 +540,22 @@ export default function Billing({
           </div>
 
           {scanNotice && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-              {scanNotice}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+              <span>{scanNotice}</span>
+              {unknownScannedCode && onAddScannedProduct && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const codeToPass = unknownScannedCode;
+                    setScanNotice('');
+                    setUnknownScannedCode('');
+                    onAddScannedProduct(codeToPass);
+                  }}
+                  className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-extrabold text-white active:scale-95"
+                >
+                  {t('billing.addScannedToStock')}
+                </button>
+              )}
             </div>
           )}
 

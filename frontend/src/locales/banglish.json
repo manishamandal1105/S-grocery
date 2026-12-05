@@ -128,7 +128,8 @@
     "cancellingBill": "Batil hocche...",
     "confirmCancelBill": "Ei bill-ta batil korben? Stock ar baki ager obosthay phire jabe.",
     "scanBarcode": "Scan",
-    "barcodeNotFound": "{{code}} barcode-er kono jinis pawa jayni. Age Stock-e barcode add korun."
+    "barcodeNotFound": "{{code}} barcode-er kono jinis stock-e nei.",
+    "addScannedToStock": "+ Stock-e Add Korun"
   },
   "khata": {
     "title": "Digital Baki Khata",
@@ -191,7 +192,11 @@
     "scannerHint": "Packet-er barcode-e phone-er camera dhorun",
     "cameraError": "Camera khola jayni. Permission din ba niche barcode likhun.",
     "manualBarcode": "Ba barcode number likhun...",
-    "useBarcode": "Use"
+    "useBarcode": "Use",
+    "lookingUpBarcode": "Jinis-er naam khoja hocche...",
+    "barcodeAutoFilled": "Database theke jinis-er naam auto-fill hoyeche",
+    "barcodeBrandHint": "Brand pawa geche — baki naam-ta likhe din",
+    "barcodeNotInPublicDb": "Barcode save hoyeche. Naam-ta ekbar likhe din."
   },
   "mahajan": {
     "tabMahajan": "Mahajan Khata",

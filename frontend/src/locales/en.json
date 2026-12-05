@@ -128,7 +128,8 @@
     "cancellingBill": "Cancelling...",
     "confirmCancelBill": "Cancel this bill? Deducted stock and any customer credit will be reversed.",
     "scanBarcode": "Scan",
-    "barcodeNotFound": "No item found for barcode {{code}}. Add its barcode in Stock first."
+    "barcodeNotFound": "No item found for barcode {{code}}.",
+    "addScannedToStock": "+ Add to Stock"
   },
   "khata": {
     "title": "Customer Credit Ledger",
@@ -191,7 +192,11 @@
     "scannerHint": "Point rear camera at packet barcode (soap, biscuit, chips)",
     "cameraError": "Could not open camera. Allow camera permission or type barcode below.",
     "manualBarcode": "Or type barcode number...",
-    "useBarcode": "Use"
+    "useBarcode": "Use",
+    "lookingUpBarcode": "Fetching product name...",
+    "barcodeAutoFilled": "Auto-filled name from product database",
+    "barcodeBrandHint": "Brand detected from barcode — finish typing product name",
+    "barcodeNotInPublicDb": "Barcode saved. Not in public database — type product name once."
   },
   "mahajan": {
     "tabMahajan": "Suppliers",
