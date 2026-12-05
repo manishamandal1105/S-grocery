@@ -126,7 +126,9 @@
     "noCachedItems": "Item details pawa jayni.",
     "cancelBill": "Bill Batil Korun",
     "cancellingBill": "Batil hocche...",
-    "confirmCancelBill": "Ei bill-ta batil korben? Stock ar baki ager obosthay phire jabe."
+    "confirmCancelBill": "Ei bill-ta batil korben? Stock ar baki ager obosthay phire jabe.",
+    "scanBarcode": "Scan",
+    "barcodeNotFound": "{{code}} barcode-er kono jinis pawa jayni. Age Stock-e barcode add korun."
   },
   "khata": {
     "title": "Digital Baki Khata",
@@ -181,7 +183,15 @@
     "lowBadge": "Stock Kom",
     "expiringBadge": "Meyad {{days}} dine",
     "expiredBadge": "Meyad Sesh!",
-    "noProducts": "Kono jinis pawa jayni."
+    "noProducts": "Kono jinis pawa jayni.",
+    "barcodeLabel": "Barcode (optional, packet jinis-er jonno)",
+    "barcodePlaceholder": "Packet barcode scan ba type korun",
+    "scanBtn": "Scan",
+    "scannerTitle": "Barcode Scan Korun",
+    "scannerHint": "Packet-er barcode-e phone-er camera dhorun",
+    "cameraError": "Camera khola jayni. Permission din ba niche barcode likhun.",
+    "manualBarcode": "Ba barcode number likhun...",
+    "useBarcode": "Use"
   },
   "mahajan": {
     "tabMahajan": "Mahajan Khata",

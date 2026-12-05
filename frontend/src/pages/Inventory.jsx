@@ -9,7 +9,9 @@ import {
   AlertTriangle,
   Clock,
   X,
+  ScanBarcode,
 } from 'lucide-react';
+import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { formatINR, formatQty, daysUntil } from '../utils/formatters';
 
 const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'pkt'];
@@ -17,6 +19,7 @@ const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'pkt'];
 const EMPTY_FORM = {
   id: null,
   name: '',
+  barcode: '',
   unit: 'kg',
   buying_price: '',
   selling_price: '',
@@ -40,6 +43,7 @@ export default function Inventory({
   // Product Form Modal
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [showBarcodeScan, setShowBarcodeScan] = useState(false);
 
   // Restock Modal
   const [restockItem, setRestockItem] = useState(null);
@@ -68,7 +72,13 @@ export default function Inventory({
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (q && !p.name.toLowerCase().includes(q)) return false;
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !(p.barcode && p.barcode.toLowerCase().includes(q))
+      ) {
+        return false;
+      }
       if (filter === 'low') {
         return Number(p.stock_qty || 0) <= Number(p.min_stock_alert ?? 5);
       }
@@ -90,6 +100,7 @@ export default function Inventory({
     setForm({
       id: p.id,
       name: p.name,
+      barcode: p.barcode || '',
       unit: p.unit,
       buying_price: String(p.buying_price ?? ''),
       selling_price: String(p.selling_price ?? ''),
@@ -318,6 +329,29 @@ export default function Inventory({
                 />
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {t('inventory.barcodeLabel')}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={form.barcode}
+                    onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                    placeholder={t('inventory.barcodePlaceholder')}
+                    className="flex-1 rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowBarcodeScan(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-amber-950 active:scale-95"
+                  >
+                    <ScanBarcode className="h-4 w-4" />
+                    <span>{t('inventory.scanBtn')}</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
@@ -491,6 +525,15 @@ export default function Inventory({
           </form>
         </div>
       )}
+
+      <BarcodeScannerModal
+        isOpen={showBarcodeScan}
+        onScan={(code) => {
+          setForm((prev) => ({ ...prev, barcode: code }));
+          setShowBarcodeScan(false);
+        }}
+        onClose={() => setShowBarcodeScan(false)}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import Dexie from 'dexie';
 export const db = new Dexie('GraminDokanDB');
 
 db.version(1).stores({
-  products: 'id, shop_id, name, stock_qty, expiry_date',
+  products: 'id, shop_id, name, barcode, stock_qty, expiry_date',
   customers: 'id, shop_id, name, phone, current_baki',
   bills: 'id, shop_id, customer_id, created_at',
   expenses: 'id, shop_id, expense_date',

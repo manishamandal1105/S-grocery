@@ -248,6 +248,7 @@ export async function upsertProduct(shopId, data) {
     id,
     shop_id: shopId,
     name: data.name.trim(),
+    barcode: data.barcode?.trim() || null,
     unit: data.unit || 'pcs',
     buying_price: Number(data.buying_price || 0),
     selling_price: Number(data.selling_price || 0),

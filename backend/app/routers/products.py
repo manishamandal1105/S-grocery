@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from ..auth import AuthenticatedUser, get_current_user
 from ..schemas import ProductUpsert
 from ..supabase_client import supabase_rest
@@ -25,6 +25,7 @@ async def upsert_product(
     payload = {
         "shop_id": user.id,
         "name": body.name.strip(),
+        "barcode": body.barcode.strip() if body.barcode else None,
         "unit": body.unit,
         "buying_price": round(body.buying_price, 2),
         "selling_price": round(body.selling_price, 2),
@@ -36,14 +37,28 @@ async def upsert_product(
     if body.id:
         payload["id"] = body.id
 
-    rows = await supabase_rest(
-        "POST",
-        "products",
-        user.token,
-        json_body=payload,
-        prefer="resolution=merge-duplicates,return=representation",
-    )
-    return rows[0] if rows else payload
+    try:
+        rows = await supabase_rest(
+            "POST",
+            "products",
+            user.token,
+            json_body=payload,
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        return rows[0] if rows else payload
+    except HTTPException as exc:
+        # Backwards-compatible fallback if ALTER TABLE products ADD COLUMN barcode hasn't been run yet
+        if "barcode" in str(exc.detail):
+            payload.pop("barcode", None)
+            rows = await supabase_rest(
+                "POST",
+                "products",
+                user.token,
+                json_body=payload,
+                prefer="resolution=merge-duplicates,return=representation",
+            )
+            return rows[0] if rows else payload
+        raise
 
 
 @router.delete("/{product_id}")

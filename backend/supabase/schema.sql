@@ -20,6 +20,7 @@ CREATE TABLE products (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
+  barcode TEXT,
   unit TEXT NOT NULL DEFAULT 'pcs', -- 'kg', 'g', 'L', 'ml', 'pcs', 'pkt'
   buying_price NUMERIC(10,2) NOT NULL DEFAULT 0,
   selling_price NUMERIC(10,2) NOT NULL,
@@ -105,6 +106,7 @@ CREATE TABLE expenses (
 -- PART B: INDEXES
 -- ============================================================
 CREATE INDEX idx_products_shop ON products(shop_id);
+CREATE INDEX idx_products_barcode ON products(shop_id, barcode) WHERE barcode IS NOT NULL;
 CREATE INDEX idx_products_expiry ON products(shop_id, expiry_date) WHERE expiry_date IS NOT NULL;
 CREATE INDEX idx_customers_shop ON customers(shop_id);
 CREATE INDEX idx_bills_shop_date ON bills(shop_id, created_at DESC);

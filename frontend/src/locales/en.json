@@ -126,7 +126,9 @@
     "noCachedItems": "No item details cached.",
     "cancelBill": "Cancel Bill",
     "cancellingBill": "Cancelling...",
-    "confirmCancelBill": "Cancel this bill? Deducted stock and any customer credit will be reversed."
+    "confirmCancelBill": "Cancel this bill? Deducted stock and any customer credit will be reversed.",
+    "scanBarcode": "Scan",
+    "barcodeNotFound": "No item found for barcode {{code}}. Add its barcode in Stock first."
   },
   "khata": {
     "title": "Customer Credit Ledger",
@@ -181,7 +183,15 @@
     "lowBadge": "Low Stock",
     "expiringBadge": "Exp in {{days}}d",
     "expiredBadge": "Expired!",
-    "noProducts": "No products found."
+    "noProducts": "No products found.",
+    "barcodeLabel": "Barcode (optional, for packaged items)",
+    "barcodePlaceholder": "Scan or type packet barcode",
+    "scanBtn": "Scan",
+    "scannerTitle": "Scan Product Barcode",
+    "scannerHint": "Point rear camera at packet barcode (soap, biscuit, chips)",
+    "cameraError": "Could not open camera. Allow camera permission or type barcode below.",
+    "manualBarcode": "Or type barcode number...",
+    "useBarcode": "Use"
   },
   "mahajan": {
     "tabMahajan": "Suppliers",

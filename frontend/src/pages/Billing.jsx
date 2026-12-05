@@ -23,9 +23,11 @@ import {
   ChevronUp,
   Receipt,
   RotateCcw,
+  ScanBarcode,
 } from 'lucide-react';
 import LooseItemCalc from '../components/LooseItemCalc';
 import UpiQrModal from '../components/UpiQrModal';
+import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { formatINR, formatQty, isToday } from '../utils/formatters';
 import { buildBillShareLink } from '../utils/whatsappLink';
 import { downloadBillReceiptPdf } from '../utils/pdfExport';
@@ -49,6 +51,8 @@ export default function Billing({
   const [mobileView, setMobileView] = useState('items'); // 'items' | 'cart' | 'history'
   const [desktopMode, setDesktopMode] = useState('pos'); // 'pos' | 'history'
   const [lastAddedName, setLastAddedName] = useState('');
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanNotice, setScanNotice] = useState('');
 
   // History filter state
   const [historyFilter, setHistoryFilter] = useState('today'); // 'today' | 'week' | 'month' | 'all'
@@ -90,7 +94,11 @@ export default function Billing({
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return products.slice(0, 24);
-    return products.filter((p) => p.name.toLowerCase().includes(q));
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.barcode && p.barcode.toLowerCase().includes(q))
+    );
   }, [products, search]);
 
   const totalAmount = useMemo(
@@ -161,6 +169,7 @@ export default function Billing({
   }, [bills, historyFilter, historySearch, customerMap]);
 
   const handleTapProduct = (product) => {
+    setScanNotice('');
     const isLoose = product.unit === 'kg' || product.unit === 'L';
     if (isLoose) {
       setLooseProduct(product);
@@ -172,6 +181,17 @@ export default function Billing({
       unit_price: Number(product.selling_price),
       subtotal: Number(product.selling_price),
     });
+  };
+
+  const handleBarcodeScanned = (code) => {
+    setShowScanner(false);
+    const cleanCode = String(code || '').trim();
+    const matched = products.find((p) => p.barcode && p.barcode.trim() === cleanCode);
+    if (matched) {
+      handleTapProduct(matched);
+    } else {
+      setScanNotice(t('billing.barcodeNotFound', { code: cleanCode }));
+    }
   };
 
   const addOrMergeCartItem = ({ product, qty, unit_price, subtotal }) => {
@@ -477,26 +497,49 @@ export default function Billing({
       >
         {/* Left Side: Search & Product Catalog */}
         <div className={`space-y-4 lg:col-span-7 ${mobileView === 'items' ? 'block' : 'hidden lg:block'}`}>
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-stone-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('billing.searchPlaceholder')}
-              className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-11 pr-10 text-sm font-medium shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-3 top-3 rounded-full p-1 text-stone-400 hover:bg-stone-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+          {/* Search Bar + Camera Barcode Scan Button */}
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-stone-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (scanNotice) setScanNotice('');
+                }}
+                placeholder={t('billing.searchPlaceholder')}
+                className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-11 pr-10 text-sm font-medium shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-3 top-3 rounded-full p-1 text-stone-400 hover:bg-stone-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setScanNotice('');
+                setShowScanner(true);
+              }}
+              className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-amber-400 px-3.5 py-3 text-xs font-extrabold text-amber-950 shadow-sm hover:bg-amber-300 active:scale-95"
+            >
+              <ScanBarcode className="h-5 w-5" />
+              <span>{t('billing.scanBarcode')}</span>
+            </button>
           </div>
+
+          {scanNotice && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+              {scanNotice}
+            </div>
+          )}
 
           {/* Product Grid */}
           {filteredProducts.length === 0 ? (
@@ -1069,6 +1112,13 @@ export default function Billing({
         product={looseProduct}
         onAdd={addOrMergeCartItem}
         onClose={() => setLooseProduct(null)}
+      />
+
+      {/* Rear Camera Barcode Scanner Modal */}
+      <BarcodeScannerModal
+        isOpen={showScanner}
+        onScan={handleBarcodeScanned}
+        onClose={() => setShowScanner(false)}
       />
 
       {/* Dynamic UPI QR Modal */}

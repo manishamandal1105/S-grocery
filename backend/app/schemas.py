@@ -13,6 +13,7 @@ class ShopProfileUpsert(BaseModel):
 class ProductUpsert(BaseModel):
     id: str | None = None
     name: str = Field(..., min_length=1, max_length=160)
+    barcode: str | None = Field(default=None, max_length=80)
     unit: Literal["kg", "g", "L", "ml", "pcs", "pkt"] = "pcs"
     buying_price: float = Field(default=0, ge=0)
     selling_price: float = Field(..., ge=0)
