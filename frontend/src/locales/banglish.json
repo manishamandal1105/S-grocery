@@ -210,6 +210,9 @@
   "mahajan": {
     "tabMahajan": "Mahajan Khata",
     "tabExpenses": "Doinondin Khoroch",
+    "searchPlaceholder": "Mahajan khunjun...",
+    "voiceListening": "Shunchi... mahajan-er naam ba phone bolun",
+    "noMatchingSuppliers": "Ei naame kono mahajan pawa jayni.",
     "title": "Mahajan (Paikari) Khata",
     "totalPayable": "Mot Mahajan Baki",
     "addSupplier": "+ Notun Mahajan",

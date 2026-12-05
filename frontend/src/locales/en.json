@@ -210,6 +210,9 @@
   "mahajan": {
     "tabMahajan": "Suppliers",
     "tabExpenses": "Expenses",
+    "searchPlaceholder": "Search suppliers...",
+    "voiceListening": "Listening... speak supplier name or phone",
+    "noMatchingSuppliers": "No matching suppliers found.",
     "title": "Supplier Ledger",
     "totalPayable": "Total Supplier Payable",
     "addSupplier": "+ Add Supplier",

@@ -11,6 +11,11 @@ import {
   Calendar,
 } from 'lucide-react';
 import { formatINR, todayISO } from '../utils/formatters';
+import {
+  SearchInputWithVoice,
+  VoiceSearchBanner,
+} from '../components/SearchInputWithVoice';
+import { useVoiceSearch } from '../hooks/useVoiceSearch';
 
 export default function Mahajan({
   suppliers = [],
@@ -22,7 +27,9 @@ export default function Mahajan({
 }) {
   const { t } = useTranslation();
   const [subTab, setSubTab] = useState('mahajan'); // 'mahajan' | 'expenses'
+  const [search, setSearch] = useState('');
   const [selectedSupplierId, setSelectedSupplierId] = useState(null);
+  const voice = useVoiceSearch({ onResult: setSearch });
 
   // Add Supplier Modal
   const [showAddSupp, setShowAddSupp] = useState(false);
@@ -44,6 +51,16 @@ export default function Mahajan({
     () => suppliers.reduce((sum, s) => sum + Number(s.pending_payable || 0), 0),
     [suppliers]
   );
+
+  const filteredSuppliers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return suppliers;
+    return suppliers.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.phone && s.phone.includes(q))
+    );
+  }, [suppliers, search]);
 
   const totalExpenses = useMemo(
     () => expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0),
@@ -285,6 +302,20 @@ export default function Mahajan({
           </div>
         ) : (
           <div className="space-y-4">
+            <SearchInputWithVoice
+              value={search}
+              onChange={setSearch}
+              placeholder={t('mahajan.searchPlaceholder')}
+              containerClassName="relative flex-1 md:max-w-md"
+              voice={voice}
+            />
+
+            <VoiceSearchBanner
+              isListening={voice.isListening}
+              listeningLabel={t('mahajan.voiceListening')}
+              error={voice.voiceError}
+            />
+
             <div className="flex items-center justify-between rounded-3xl bg-white p-4 shadow-card">
               <div>
                 <p className="text-xs font-semibold text-stone-500">{t('mahajan.totalPayable')}</p>
@@ -302,13 +333,15 @@ export default function Mahajan({
               </button>
             </div>
 
-            {suppliers.length === 0 ? (
+            {filteredSuppliers.length === 0 ? (
               <div className="rounded-2xl bg-white p-8 text-center text-xs text-stone-400 shadow-sm">
-                {t('mahajan.noSuppliers')}
+                {suppliers.length === 0
+                  ? t('mahajan.noSuppliers')
+                  : t('mahajan.noMatchingSuppliers')}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {suppliers.map((s) => {
+                {filteredSuppliers.map((s) => {
                   const hasPayable = Number(s.pending_payable || 0) > 0;
                   return (
                     <button

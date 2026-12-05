@@ -210,6 +210,9 @@
   "mahajan": {
     "tabMahajan": "মহাজন খাতা",
     "tabExpenses": "দৈনন্দিন খরচ",
+    "searchPlaceholder": "মহাজন খুঁজুন...",
+    "voiceListening": "শুনছি... মহাজনের নাম বা ফোন নম্বর বলুন",
+    "noMatchingSuppliers": "এই নামে কোনো মহাজন পাওয়া যায়নি।",
     "title": "মহাজন (পাইকারি) খাতা",
     "totalPayable": "মোট মহাজন বাকি",
     "addSupplier": "+ নতুন মহাজন",
