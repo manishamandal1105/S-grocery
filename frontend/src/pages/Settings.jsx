@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Store, CheckCircle2, LogOut, Languages, Camera, Trash2, AlertCircle } from 'lucide-react';
+import { Store, CheckCircle2, LogOut, Languages, Camera, Trash2, AlertCircle, Sun, Moon } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
 import { uploadImageToBucket } from '../utils/imageUpload';
 
-export default function Settings({ shopId, shop, onSaveShop, onLogout }) {
+export default function Settings({ shopId, shop, theme = 'light', onSetTheme, onSaveShop, onLogout }) {
   const { t, i18n } = useTranslation();
 
   const [shopName, setShopName] = useState(shop?.shop_name || '');
@@ -109,6 +109,44 @@ export default function Settings({ shopId, shop, onSaveShop, onLogout }) {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Light / Dark Theme Selector */}
+        <div className="mb-4 rounded-2xl bg-stone-50 p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-stone-700">
+            {theme === 'dark' ? (
+              <Moon className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Sun className="h-4 w-4 text-emerald-700" />
+            )}
+            <span>{t('app.themeLabel')}</span>
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onSetTheme && onSetTheme('light')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                theme === 'light'
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'bg-white text-stone-700 border border-stone-200 hover:bg-stone-100'
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5" />
+              <span>{t('app.lightMode')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSetTheme && onSetTheme('dark')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                theme === 'dark'
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'bg-white text-stone-700 border border-stone-200 hover:bg-stone-100'
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5" />
+              <span>{t('app.darkMode')}</span>
+            </button>
           </div>
         </div>
 

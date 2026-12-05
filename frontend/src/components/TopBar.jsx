@@ -9,6 +9,8 @@ import {
   Store,
   PlusCircle,
   Languages,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
 
@@ -16,6 +18,8 @@ export default function TopBar({
   shop,
   activeTab,
   syncState,
+  theme = 'light',
+  onToggleTheme,
   onSyncNow,
   onOpenReports,
   onOpenSettings,
@@ -131,12 +135,27 @@ export default function TopBar({
             )}
           </button>
 
+          {/* Dark / Light Theme Toggle */}
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? t('app.lightMode') : t('app.darkMode')}
+            aria-label={t('app.themeLabel')}
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700/80 text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:md:bg-stone-800 dark:md:text-amber-300 dark:md:ring-stone-700"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+
           {/* 3-Language Switcher (English / বাংলা / Banglish) */}
           <button
             type="button"
             onClick={cycleLanguage}
             title={t('app.languageLabel')}
-            className="flex h-8 items-center gap-1 rounded-lg bg-emerald-700/80 px-2 text-[11px] font-bold text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200"
+            className="flex h-8 items-center gap-1 rounded-lg bg-emerald-700/80 px-2 text-[11px] font-bold text-white ring-1 ring-white/20 active:scale-95 md:bg-stone-100 md:text-stone-800 md:ring-stone-200 dark:md:bg-stone-800 dark:md:text-stone-100 dark:md:ring-stone-700"
           >
             <Languages className="h-3.5 w-3.5 shrink-0" />
             <span>{activeLangObj.shortLabel}</span>

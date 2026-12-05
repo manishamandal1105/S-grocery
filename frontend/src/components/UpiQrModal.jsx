@@ -53,7 +53,7 @@ export default function UpiQrModal({
           </div>
 
           {upiUri ? (
-            <div className="mt-4 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
+            <div className="qr-light-box mt-4 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
               <QRCodeSVG value={upiUri} size={200} level="M" includeMargin />
               <p className="mt-2 text-xs font-semibold text-stone-600">{shop?.upi_id}</p>
             </div>

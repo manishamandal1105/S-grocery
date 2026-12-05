@@ -8,7 +8,10 @@
     "syncNow": "Sync Now",
     "syncing": "Syncing...",
     "loading": "Loading...",
-    "languageLabel": "Language"
+    "languageLabel": "Language",
+    "themeLabel": "Theme",
+    "lightMode": "Light",
+    "darkMode": "Dark"
   },
   "nav": {
     "home": "Home",

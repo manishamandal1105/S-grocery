@@ -10,6 +10,11 @@
     overscroll-behavior-y: contain;
   }
 
+  html.dark body {
+    background-color: #0c0a09;
+    color: #f5f5f4;
+  }
+
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -19,6 +24,120 @@
   input[type='number'] {
     -moz-appearance: textfield;
   }
+}
+
+/* Consistent Dark Mode Surface & Text Tokens across all pages */
+html.dark .bg-white {
+  background-color: #1c1917;
+}
+html.dark .bg-white\/95 {
+  background-color: rgba(28, 25, 23, 0.96);
+}
+html.dark .bg-stone-50 {
+  background-color: #292524;
+}
+html.dark .bg-stone-100 {
+  background-color: #0c0a09;
+}
+html.dark .bg-stone-200\/70,
+html.dark .bg-stone-200\/80 {
+  background-color: #292524;
+}
+html.dark .text-stone-900 {
+  color: #f5f5f4;
+}
+html.dark .text-stone-800 {
+  color: #e7e5e4;
+}
+html.dark .text-stone-700 {
+  color: #d6d3d1;
+}
+html.dark .text-stone-600 {
+  color: #a8a29e;
+}
+html.dark .text-stone-500 {
+  color: #a8a29e;
+}
+html.dark .border-stone-100,
+html.dark .border-stone-200 {
+  border-color: #292524;
+}
+html.dark .border-stone-300 {
+  border-color: #44403c;
+}
+html.dark .divide-stone-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #292524;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #292524;
+  color: #f5f5f4;
+  border-color: #44403c;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #78716c;
+}
+
+/* Soft tinted surfaces in dark mode */
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 78, 59, 0.45);
+}
+html.dark .bg-emerald-50\/40 {
+  background-color: rgba(6, 78, 59, 0.28);
+}
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+html.dark .bg-amber-50 {
+  background-color: rgba(120, 53, 15, 0.35);
+}
+html.dark .bg-amber-50 .text-amber-950,
+html.dark .bg-amber-50 .text-amber-900,
+html.dark .bg-amber-100 .text-amber-900,
+html.dark .bg-amber-100 .text-amber-800 {
+  color: #fde68a;
+}
+html.dark .bg-amber-400,
+html.dark .bg-amber-500 {
+  color: #451a03;
+}
+html.dark .bg-red-50,
+html.dark .bg-rose-50 {
+  background-color: rgba(127, 29, 29, 0.35);
+}
+html.dark .text-red-900,
+html.dark .text-red-700,
+html.dark .text-red-600,
+html.dark .text-rose-700,
+html.dark .text-rose-600 {
+  color: #fca5a5;
+}
+html.dark .bg-red-600,
+html.dark .bg-red-600 .text-white {
+  color: #ffffff;
+}
+html.dark .bg-red-100 {
+  background-color: rgba(153, 27, 27, 0.45);
+}
+html.dark .bg-emerald-100 {
+  background-color: rgba(6, 95, 70, 0.55);
+}
+html.dark .bg-amber-100 {
+  background-color: rgba(146, 64, 14, 0.45);
+}
+
+/* Keep UPI QR code background pure white in dark mode for camera readability */
+html.dark .qr-light-box {
+  background-color: #ffffff !important;
+  color: #1c1917 !important;
+}
+html.dark .qr-light-box .text-stone-600 {
+  color: #57534e !important;
 }
 
 .no-scrollbar::-webkit-scrollbar {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Store, Phone, Lock, AlertCircle, CheckCircle2, Languages } from 'lucide-react';
+import { Store, Phone, Lock, AlertCircle, CheckCircle2, Languages, Sun, Moon } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
 
@@ -14,7 +14,7 @@ function normalizeAuthEmail(input) {
   return null;
 }
 
-export default function Auth({ mode = 'login', user, onShopSaved }) {
+export default function Auth({ mode = 'login', user, theme = 'light', onToggleTheme, onShopSaved }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState('login'); // 'login' | 'signup'
   const [identifier, setIdentifier] = useState('');
@@ -189,7 +189,7 @@ export default function Auth({ mode = 'login', user, onShopSaved }) {
 
         {/* Sign In & Sign Up Card */}
         <div className="mt-6 rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
-          {/* 3-Language Selector */}
+          {/* 3-Language & Theme Selector */}
           <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-stone-50 p-1.5">
             <span className="flex items-center gap-1 pl-2 text-[11px] font-bold text-stone-500">
               <Languages className="h-3.5 w-3.5 text-emerald-700" />
@@ -210,6 +210,20 @@ export default function Auth({ mode = 'login', user, onShopSaved }) {
                 </button>
               ))}
             </div>
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={t('app.themeLabel')}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-stone-700 ring-1 ring-stone-200 active:scale-95"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-4 w-4 text-amber-400" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </div>
 
           <h2 className="text-xl font-extrabold text-stone-900">{t('auth.welcome')}</h2>

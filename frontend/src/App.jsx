@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { db } from './lib/db';
+import { applyTheme, getSavedTheme } from './lib/theme';
 import {
   syncFromCloud,
   loadShopBundle,
@@ -37,7 +38,16 @@ export default function App() {
   const [booting, setBooting] = useState(true);
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [theme, setTheme] = useState(() => getSavedTheme());
   const [inventoryFilter, setInventoryFilter] = useState('all');
+
+  const handleSetTheme = (nextTheme) => {
+    setTheme(applyTheme(nextTheme));
+  };
+
+  const handleToggleTheme = () => {
+    handleSetTheme(theme === 'dark' ? 'light' : 'dark');
+  };
   const [inventoryAddBarcode, setInventoryAddBarcode] = useState('');
   const [billingInitialMode, setBillingInitialMode] = useState(null);
 
@@ -203,7 +213,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <Auth mode="login" />;
+    return <Auth mode="login" theme={theme} onToggleTheme={handleToggleTheme} />;
   }
 
   if (user && !bundle.shop) {
@@ -235,6 +245,8 @@ export default function App() {
           shop={bundle.shop}
           activeTab={activeTab}
           syncState={syncState}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onSyncNow={handleSyncNow}
           onOpenReports={() => handleNavigate('reports')}
           onOpenSettings={() => handleNavigate('settings')}
@@ -359,6 +371,8 @@ export default function App() {
             <Settings
               shopId={shopId}
               shop={bundle.shop}
+              theme={theme}
+              onSetTheme={handleSetTheme}
               onSaveShop={async (profile) => {
                 await saveShopProfile(shopId, profile);
                 await refreshLocal(shopId);

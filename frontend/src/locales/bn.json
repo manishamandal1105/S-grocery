@@ -8,7 +8,10 @@
     "syncNow": "সিঙ্ক করুন",
     "syncing": "সিঙ্ক হচ্ছে...",
     "loading": "লোড হচ্ছে...",
-    "languageLabel": "ভাষা"
+    "languageLabel": "ভাষা",
+    "themeLabel": "থিম (Theme)",
+    "lightMode": "লাইট",
+    "darkMode": "ডার্ক"
   },
   "nav": {
     "home": "হোম",
