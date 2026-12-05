@@ -80,11 +80,22 @@ export default function App() {
   const [notificationPermission, setNotificationPermission] = useState(() =>
     getNotificationPermission()
   );
-  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [alertsEnabled, setAlertsEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem('gramin_alerts_enabled');
+      if (saved !== null) return saved === 'true';
+      return getNotificationPermission() === 'granted';
+    } catch {
+      return false;
+    }
+  });
+  const [permissionPromptOpen, setPermissionPromptOpen] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushFeedback, setPushFeedback] = useState('');
   const [popupToast, setPopupToast] = useState(null);
   const toastTimerRef = useRef(null);
+
+  const alertsActive = alertsEnabled && notificationPermission === 'granted';
 
   const showPopupToast = (title, body) => {
     setPopupToast({ title, body });
@@ -133,14 +144,23 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     getCurrentPushSubscription().then((sub) => {
-      setPushSubscribed(Boolean(sub));
-      setNotificationPermission(getNotificationPermission());
+      const perm = getNotificationPermission();
+      setNotificationPermission(perm);
+      if (sub && perm === 'granted') {
+        try {
+          if (localStorage.getItem('gramin_alerts_enabled') !== 'false') {
+            setAlertsEnabled(true);
+          }
+        } catch {
+          setAlertsEnabled(true);
+        }
+      }
     });
   }, [user]);
 
   // Fire instant browser alert once per session when new unread critical/warning alerts appear
   useEffect(() => {
-    if (!user || notificationPermission !== 'granted' || notifications.length === 0) return;
+    if (!user || !alertsActive || notifications.length === 0) return;
     const freshCritical = notifications.filter(
       (n) =>
         (n.severity === 'critical' || n.severity === 'warning') &&
@@ -192,7 +212,12 @@ export default function App() {
     );
   };
 
-  const handleEnablePush = async () => {
+  const handleTurnOnClick = () => {
+    setPushFeedback('');
+    setPermissionPromptOpen(true);
+  };
+
+  const handleAllowPrompt = async () => {
     setPushBusy(true);
     setPushFeedback('');
     const appTitle = bundle.shop?.shop_name || t('app.name');
@@ -202,30 +227,56 @@ export default function App() {
         welcomeTitle: appTitle,
         welcomeBody: welcomeMsg,
       });
+      setPermissionPromptOpen(false);
       setNotificationPermission(res.permission || getNotificationPermission());
       if (res.permission === 'granted') {
-        setPushSubscribed(res.mode === 'web_push');
+        setAlertsEnabled(true);
+        try {
+          localStorage.setItem('gramin_alerts_enabled', 'true');
+        } catch {
+          // ignore storage errors
+        }
         setPushFeedback(welcomeMsg);
         showPopupToast(appTitle, welcomeMsg);
       } else if (res.permission === 'denied') {
+        setAlertsEnabled(false);
         setPushFeedback(t('notifications.permissionBlocked'));
       } else {
+        setAlertsEnabled(false);
         setPushFeedback(t('notifications.permissionDismissed'));
       }
     } catch (err) {
+      setPermissionPromptOpen(false);
       setNotificationPermission(getNotificationPermission());
+      setAlertsEnabled(false);
       setPushFeedback(err?.message || t('notifications.permissionBlocked'));
     } finally {
       setPushBusy(false);
     }
   };
 
+  const handleDenyPrompt = () => {
+    setPermissionPromptOpen(false);
+    setAlertsEnabled(false);
+    try {
+      localStorage.setItem('gramin_alerts_enabled', 'false');
+    } catch {
+      // ignore storage errors
+    }
+    setPushFeedback(t('notifications.permissionDismissed'));
+  };
+
   const handleDisablePush = async () => {
     setPushBusy(true);
     setPushFeedback('');
     try {
+      setAlertsEnabled(false);
+      try {
+        localStorage.setItem('gramin_alerts_enabled', 'false');
+      } catch {
+        // ignore storage errors
+      }
       await unsubscribeFromWebPush(shopId);
-      setPushSubscribed(false);
       setPushFeedback(t('notifications.pushDisabledSuccess'));
     } finally {
       setPushBusy(false);
@@ -586,6 +637,7 @@ export default function App() {
       <NotificationPanel
         isOpen={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
+        appName={bundle.shop?.shop_name || t('app.name')}
         notifications={notifications}
         readIds={readNotificationIds}
         unreadCount={unreadNotifications}
@@ -593,11 +645,13 @@ export default function App() {
         onClearAll={handleClearAllNotifications}
         onSelectNotification={handleSelectNotification}
         pushSupported={pushSupported}
-        permission={notificationPermission}
-        pushSubscribed={pushSubscribed}
+        alertsActive={alertsActive}
         pushBusy={pushBusy}
         pushFeedback={pushFeedback}
-        onEnablePush={handleEnablePush}
+        permissionPromptOpen={permissionPromptOpen}
+        onTurnOnClick={handleTurnOnClick}
+        onAllowPrompt={handleAllowPrompt}
+        onDenyPrompt={handleDenyPrompt}
         onDisablePush={handleDisablePush}
         onTestPush={handleTestPush}
       />
