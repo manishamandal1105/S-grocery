@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Store, Phone, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Store, Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
 function normalizeAuthEmail(input) {
@@ -15,18 +15,20 @@ function normalizeAuthEmail(input) {
 
 export default function Auth({ mode = 'login', user, onShopSaved }) {
   const { t } = useTranslation();
+  const [tab, setTab] = useState('login'); // 'login' | 'signup'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
 
-  // One-time Single Shop Profile Setup state
+  // One-time Shop Profile Setup state
   const [shopName, setShopName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [upiId, setUpiId] = useState('');
 
-  const handleLoginSubmit = async (e) => {
+  const handleAuthSubmit = async (e) => {
     e.preventDefault();
     if (!isSupabaseConfigured || !supabase) {
       setError(t('auth.missingEnv'));
@@ -34,13 +36,23 @@ export default function Auth({ mode = 'login', user, onShopSaved }) {
     }
 
     setError('');
+    setInfoMsg('');
     setLoading(true);
     try {
       const email = normalizeAuthEmail(identifier);
-      const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-      if (err) throw err;
+      if (tab === 'login') {
+        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+        if (err) throw err;
+      } else {
+        const { data, error: err } = await supabase.auth.signUp({ email, password });
+        if (err) throw err;
+        if (data?.user && !data?.session) {
+          setInfoMsg(t('auth.signupSuccess'));
+          setTab('login');
+        }
+      }
     } catch (err) {
-      setError(err.message || 'Sign in failed');
+      setError(err.message || 'Authentication failed');
     } finally {
       setLoading(false);
     }
@@ -165,14 +177,50 @@ export default function Auth({ mode = 'login', user, onShopSaved }) {
           </div>
         </div>
 
-        {/* Single-Shop Owner Sign In Card */}
+        {/* Sign In & Sign Up Card */}
         <div className="mt-6 rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
           <h2 className="text-xl font-extrabold text-stone-900">{t('auth.welcome')}</h2>
           <p className="mt-1 text-xs leading-relaxed text-stone-500">{t('auth.subtitle')}</p>
 
+          {/* Sign In / Sign Up Tabs */}
+          <div className="mt-5 grid grid-cols-2 rounded-2xl bg-stone-100 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('login');
+                setError('');
+              }}
+              className={`rounded-xl py-2.5 text-xs font-bold transition ${
+                tab === 'login' ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-500'
+              }`}
+            >
+              {t('auth.loginTab')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('signup');
+                setError('');
+                setInfoMsg('');
+              }}
+              className={`rounded-xl py-2.5 text-xs font-bold transition ${
+                tab === 'signup' ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-500'
+              }`}
+            >
+              {t('auth.signupTab')}
+            </button>
+          </div>
+
           {!isSupabaseConfigured && (
             <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
               {t('auth.missingEnv')}
+            </div>
+          )}
+
+          {infoMsg && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{infoMsg}</span>
             </div>
           )}
 
@@ -183,13 +231,13 @@ export default function Auth({ mode = 'login', user, onShopSaved }) {
             </div>
           )}
 
-          <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
+          <form onSubmit={handleAuthSubmit} className="mt-4 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
                 {t('auth.mobileOrEmail')}
               </label>
               <div className="relative">
-                <Phone className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
+                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
                 <input
                   type="text"
                   required
@@ -224,7 +272,11 @@ export default function Auth({ mode = 'login', user, onShopSaved }) {
               disabled={loading || !isSupabaseConfigured}
               className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-extrabold text-white shadow-md hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
             >
-              {loading ? t('app.loading') : t('auth.loginBtn')}
+              {loading
+                ? t('app.loading')
+                : tab === 'login'
+                ? t('auth.loginBtn')
+                : t('auth.signupBtn')}
             </button>
           </form>
         </div>
