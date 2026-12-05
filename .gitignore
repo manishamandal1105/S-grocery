@@ -5,15 +5,26 @@ npm-debug.log*
 
 # Dependencies
 node_modules
+frontend/node_modules
+backend/.venv
+backend/venv
+**/__pycache__/
+*.py[cod]
+
+# Build outputs
 dist
 dist-ssr
+frontend/dist
+frontend/dist-ssr
 
 # Local env
 .env
 .env.local
 .env.*.local
+frontend/.env
+backend/.env
 
-# Editor
+# Editor & Firebase cache
 .vscode/*
 !.vscode/extensions.json
 .idea
