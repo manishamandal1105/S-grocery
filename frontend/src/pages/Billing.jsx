@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Search,
@@ -24,6 +24,8 @@ import {
   Receipt,
   RotateCcw,
   ScanBarcode,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import LooseItemCalc from '../components/LooseItemCalc';
 import UpiQrModal from '../components/UpiQrModal';
@@ -55,6 +57,75 @@ export default function Billing({
   const [showScanner, setShowScanner] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
   const [unknownScannedCode, setUnknownScannedCode] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  const handleVoiceSearch = () => {
+    setScanNotice('');
+    setUnknownScannedCode('');
+
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setScanNotice(t('billing.voiceUnsupported'));
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = i18n.language === 'bn' ? 'bn-IN' : 'en-IN';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onerror = (event) => {
+        setIsListening(false);
+        if (event.error !== 'aborted') {
+          setScanNotice(t('billing.voiceError'));
+        }
+      };
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results)
+          .map((r) => r[0]?.transcript || '')
+          .join(' ')
+          .replace(/[.,।!?]+$/g, '')
+          .trim();
+        if (transcript) {
+          setSearch(transcript);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setScanNotice(t('billing.voiceError'));
+    }
+  };
 
   // History filter state
   const [historyFilter, setHistoryFilter] = useState('today'); // 'today' | 'week' | 'month' | 'all'
@@ -501,7 +572,7 @@ export default function Billing({
       >
         {/* Left Side: Search & Product Catalog */}
         <div className={`space-y-4 lg:col-span-7 ${mobileView === 'items' ? 'block' : 'hidden lg:block'}`}>
-          {/* Search Bar + Camera Barcode Scan Button */}
+          {/* Search Bar + Mic (Voice Search) + Camera Barcode Scan Button */}
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-stone-400" />
@@ -513,17 +584,33 @@ export default function Billing({
                   if (scanNotice) setScanNotice('');
                 }}
                 placeholder={t('billing.searchPlaceholder')}
-                className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-11 pr-10 text-sm font-medium shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                className={`w-full rounded-2xl border border-stone-300 bg-white py-3 pl-11 ${
+                  search ? 'pr-20' : 'pr-12'
+                } text-sm font-medium shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200`}
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute right-3 top-3 rounded-full p-1 text-stone-400 hover:bg-stone-100"
+                  aria-label="Clear search"
+                  className="absolute right-11 top-3 rounded-full p-1 text-stone-400 hover:bg-stone-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={handleVoiceSearch}
+                title={t('billing.voiceSearch')}
+                aria-label={t('billing.voiceSearch')}
+                className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-xl transition active:scale-95 ${
+                  isListening
+                    ? 'animate-pulse bg-red-100 text-red-600 ring-2 ring-red-300'
+                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                }`}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
             </div>
 
             <button
@@ -538,6 +625,13 @@ export default function Billing({
               <span>{t('billing.scanBarcode')}</span>
             </button>
           </div>
+
+          {isListening && (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+              <Mic className="h-4 w-4 animate-pulse text-red-500" />
+              <span>{t('billing.voiceListening')}</span>
+            </div>
+          )}
 
           {scanNotice && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">

@@ -132,7 +132,11 @@
     "confirmCancelBill": "Ei bill-ta batil korben? Stock ar baki ager obosthay phire jabe.",
     "scanBarcode": "Scan",
     "barcodeNotFound": "{{code}} barcode-er kono jinis stock-e nei.",
-    "addScannedToStock": "+ Stock-e Add Korun"
+    "addScannedToStock": "+ Stock-e Add Korun",
+    "voiceSearch": "Voice Search",
+    "voiceListening": "Shunchi... jinis-er naam bolun",
+    "voiceUnsupported": "Ei browser-e voice search kaj korche na. Chrome use korun.",
+    "voiceError": "Thik shona jayni. Abar mic tap kore bolun."
   },
   "khata": {
     "title": "Digital Baki Khata",

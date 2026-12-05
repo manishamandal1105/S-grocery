@@ -132,7 +132,11 @@
     "confirmCancelBill": "এই বিলটি বাতিল করবেন? স্টক এবং ক্রেতার বাকি আগের অবস্থায় ফিরে যাবে।",
     "scanBarcode": "স্ক্যান",
     "barcodeNotFound": "{{code}} বারকোডের কোনো জিনিস স্টকে পাওয়া যায়নি।",
-    "addScannedToStock": "+ স্টকে যোগ করুন"
+    "addScannedToStock": "+ স্টকে যোগ করুন",
+    "voiceSearch": "ভয়েস সার্চ",
+    "voiceListening": "শুনছি... জিনিসের নাম বলুন",
+    "voiceUnsupported": "এই ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না। Chrome ব্যবহার করুন।",
+    "voiceError": "স্পষ্ট শোনা যায়নি। আবার মাইকে ট্যাপ করে বলুন।"
   },
   "khata": {
     "title": "ডিজিটাল বাকি খাতা",
