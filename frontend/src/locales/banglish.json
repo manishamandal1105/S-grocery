@@ -203,6 +203,7 @@
     "restockTitle": "Notun Stock Add Korun",
     "restockQty": "Kototuku Notun Elo ({{unit}})",
     "newBuyingPrice": "Notun Kena Daam (optional, ₹)",
+    "newSellingPrice": "Notun Becha Daam (optional, ₹)",
     "edit": "Bodlan",
     "delete": "Muche Din",
     "confirmDelete": "Ei jinista stock theke muche felben?",

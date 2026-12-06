@@ -640,8 +640,8 @@ export default function App() {
                 await upsertProduct(shopId, prodData);
                 await refreshLocal(shopId);
               }}
-              onRestockProduct={async (prod, qty, buyPrice) => {
-                await restockProduct(shopId, prod, qty, buyPrice);
+              onRestockProduct={async (prod, qty, buyPrice, sellPrice) => {
+                await restockProduct(shopId, prod, qty, buyPrice, sellPrice);
                 await refreshLocal(shopId);
               }}
               onDeleteProduct={async (prodId) => {

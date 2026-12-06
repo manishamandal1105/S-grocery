@@ -203,6 +203,7 @@
     "restockTitle": "Quick Restock",
     "restockQty": "Quantity Added ({{unit}})",
     "newBuyingPrice": "Updated Buying Price (optional, ₹)",
+    "newSellingPrice": "Updated Selling Price (optional, ₹)",
     "edit": "Edit",
     "delete": "Delete",
     "confirmDelete": "Delete this product from inventory?",

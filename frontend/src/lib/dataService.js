@@ -283,7 +283,19 @@ export async function upsertProduct(shopId, data) {
   return record;
 }
 
-export async function restockProduct(shopId, product, addedQty, newBuyingPrice) {
+export async function restockProduct(
+  shopId,
+  product,
+  addedQty,
+  newBuyingPrice,
+  newSellingPrice
+) {
+  const hasNewSell =
+    newSellingPrice !== '' &&
+    newSellingPrice !== null &&
+    newSellingPrice !== undefined &&
+    Number(newSellingPrice) > 0;
+
   const updated = {
     ...product,
     stock_qty: Number((Number(product.stock_qty || 0) + Number(addedQty || 0)).toFixed(3)),
@@ -291,6 +303,9 @@ export async function restockProduct(shopId, product, addedQty, newBuyingPrice) 
       newBuyingPrice !== '' && newBuyingPrice !== null && newBuyingPrice !== undefined
         ? Number(newBuyingPrice)
         : Number(product.buying_price || 0),
+    selling_price: hasNewSell
+      ? Number(newSellingPrice)
+      : Number(product.selling_price || 0),
     updated_at: new Date().toISOString(),
   };
   await db.products.put(updated);

@@ -203,6 +203,7 @@
     "restockTitle": "নতুন স্টক যোগ করুন",
     "restockQty": "কতটুকু নতুন এল ({{unit}})",
     "newBuyingPrice": "নতুন কেনা দাম (ঐচ্ছিক, ₹)",
+    "newSellingPrice": "নতুন বেচা দাম (ঐচ্ছিক, ₹)",
     "edit": "বদলান",
     "delete": "মুছুন",
     "confirmDelete": "এই জিনিসটি স্টক থেকে মুছে ফেলবেন?",

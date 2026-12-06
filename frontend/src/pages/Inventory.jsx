@@ -85,6 +85,8 @@ export default function Inventory({
   const [restockItem, setRestockItem] = useState(null);
   const [restockQty, setRestockQty] = useState('');
   const [restockBuyPrice, setRestockBuyPrice] = useState('');
+  const [restockSellPrice, setRestockSellPrice] = useState('');
+  const [restockSellError, setRestockSellError] = useState('');
 
   const handleBarcodeLookup = async (code, forceOpenForm = false) => {
     const cleanCode = String(code || '').trim();
@@ -307,10 +309,21 @@ export default function Inventory({
     e.preventDefault();
     const qty = parseFloat(restockQty);
     if (!restockItem || Number.isNaN(qty) || qty <= 0) return;
-    await onRestockProduct(restockItem, qty, restockBuyPrice);
+
+    if (
+      restockSellPrice !== '' &&
+      (Number.isNaN(Number(restockSellPrice)) || Number(restockSellPrice) <= 0)
+    ) {
+      setRestockSellError(t('inventory.sellingPriceInvalid'));
+      return;
+    }
+
+    setRestockSellError('');
+    await onRestockProduct(restockItem, qty, restockBuyPrice, restockSellPrice);
     setRestockItem(null);
     setRestockQty('');
     setRestockBuyPrice('');
+    setRestockSellPrice('');
   };
 
   const handleDelete = async (p) => {
@@ -458,6 +471,8 @@ export default function Inventory({
                       setRestockItem(p);
                       setRestockQty('');
                       setRestockBuyPrice(String(p.buying_price ?? ''));
+                      setRestockSellPrice(String(p.selling_price ?? ''));
+                      setRestockSellError('');
                     }}
                     className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 active:scale-95"
                   >
@@ -942,20 +957,70 @@ export default function Inventory({
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">
-                  {t('inventory.newBuyingPrice')}
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={restockBuyPrice}
-                  onChange={(e) => setRestockBuyPrice(e.target.value)}
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-bold"
-                />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.newBuyingPrice')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    value={restockBuyPrice}
+                    onChange={(e) => setRestockBuyPrice(e.target.value)}
+                    className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {t('inventory.newSellingPrice')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    inputMode="decimal"
+                    value={restockSellPrice}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRestockSellPrice(val);
+                      if (restockSellError && (val === '' || Number(val) > 0)) {
+                        setRestockSellError('');
+                      }
+                    }}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-bold ${
+                      restockSellError ? 'border-red-400' : 'border-stone-300'
+                    }`}
+                  />
+                </div>
               </div>
+
+              {restockSellError && (
+                <p className="-mt-1 text-[11px] font-semibold text-red-600">
+                  {restockSellError}
+                </p>
+              )}
+
+              {(() => {
+                const effBuy =
+                  restockBuyPrice !== ''
+                    ? Number(restockBuyPrice)
+                    : Number(restockItem.buying_price || 0);
+                const effSell =
+                  restockSellPrice !== ''
+                    ? Number(restockSellPrice)
+                    : Number(restockItem.selling_price || 0);
+                if (effSell > 0 && effBuy > effSell) {
+                  return (
+                    <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t('inventory.lossWarning')}</span>
+                    </p>
+                  );
+                }
+                return null;
+              })()}
             </div>
 
             <button
