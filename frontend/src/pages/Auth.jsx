@@ -1,8 +1,24 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Store, Phone, Lock, AlertCircle, CheckCircle2, Languages, Sun, Moon } from 'lucide-react';
+import {
+  Store,
+  Phone,
+  Lock,
+  AlertCircle,
+  CheckCircle2,
+  Languages,
+  Sun,
+  Moon,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
+import {
+  filterAuthIdentifierInput,
+  validateAuthIdentifier,
+  isValidUpiId,
+} from '../utils/validators';
 
 function normalizeAuthEmail(input) {
   const trimmed = String(input || '').trim();
@@ -19,6 +35,8 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
   const [tab, setTab] = useState('login'); // 'login' | 'signup'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authErrors, setAuthErrors] = useState({ identifier: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -31,7 +49,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
   const [shopName, setShopName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [upiId, setUpiId] = useState('');
-  const [setupErrors, setSetupErrors] = useState({ shopName: '', ownerName: '' });
+  const [setupErrors, setSetupErrors] = useState({ shopName: '', ownerName: '', upiId: '' });
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
@@ -40,9 +58,24 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
       return;
     }
 
+    const idStatus = validateAuthIdentifier(identifier);
+    const nextAuthErrors = {
+      identifier:
+        idStatus === 'invalid_email'
+          ? t('auth.invalidEmail')
+          : idStatus === 'invalid_mobile'
+          ? t('auth.invalidMobile')
+          : '',
+      password: !password || password.length < 6 ? t('auth.invalidPassword') : '',
+    };
+    setAuthErrors(nextAuthErrors);
+    if (nextAuthErrors.identifier || nextAuthErrors.password) {
+      return;
+    }
+
     const email = normalizeAuthEmail(identifier);
     if (!email) {
-      setError(t('auth.invalidMobile'));
+      setAuthErrors((prev) => ({ ...prev, identifier: t('auth.invalidMobile') }));
       return;
     }
 
@@ -73,9 +106,10 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
     const nextErrors = {
       shopName: !shopName.trim() ? t('auth.shopNameRequired') : '',
       ownerName: !ownerName.trim() ? t('auth.ownerNameRequired') : '',
+      upiId: upiId.trim() && !isValidUpiId(upiId) ? t('auth.invalidUpi') : '',
     };
     setSetupErrors(nextErrors);
-    if (nextErrors.shopName || nextErrors.ownerName) return;
+    if (nextErrors.shopName || nextErrors.ownerName || nextErrors.upiId) return;
 
     setLoading(true);
     setError('');
@@ -174,10 +208,24 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
               <input
                 type="text"
                 value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
+                onChange={(e) => {
+                  setUpiId(e.target.value);
+                  if (setupErrors.upiId) {
+                    setSetupErrors((prev) => ({ ...prev, upiId: '' }));
+                  }
+                }}
                 placeholder={t('auth.upiPlaceholder')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium focus:outline-none focus:ring-2 ${
+                  setupErrors.upiId
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                    : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                }`}
               />
+              {setupErrors.upiId && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {setupErrors.upiId}
+                </p>
+              )}
             </div>
 
             <button
@@ -257,6 +305,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
               onClick={() => {
                 setTab('login');
                 setError('');
+                setAuthErrors({ identifier: '', password: '' });
               }}
               className={`rounded-xl py-2.5 text-xs font-bold transition ${
                 tab === 'login' ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-500'
@@ -270,6 +319,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
                 setTab('signup');
                 setError('');
                 setInfoMsg('');
+                setAuthErrors({ identifier: '', password: '' });
               }}
               className={`rounded-xl py-2.5 text-xs font-bold transition ${
                 tab === 'signup' ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-500'
@@ -299,7 +349,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
             </div>
           )}
 
-          <form onSubmit={handleAuthSubmit} className="mt-4 space-y-4">
+          <form noValidate onSubmit={handleAuthSubmit} className="mt-4 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
                 {t('auth.mobileOrEmail')}
@@ -311,11 +361,26 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
                   inputMode="numeric"
                   required
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = filterAuthIdentifierInput(e.target.value);
+                    setIdentifier(nextVal);
+                    if (authErrors.identifier) {
+                      setAuthErrors((prev) => ({ ...prev, identifier: '' }));
+                    }
+                  }}
                   placeholder={t('auth.mobileOrEmailPlaceholder')}
-                  className="w-full rounded-xl border border-stone-300 py-3 pl-10 pr-3.5 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  className={`w-full rounded-xl border py-3 pl-10 pr-3.5 text-sm font-medium focus:outline-none focus:ring-2 ${
+                    authErrors.identifier
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                      : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                  }`}
                 />
               </div>
+              {authErrors.identifier && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {authErrors.identifier}
+                </p>
+              )}
             </div>
 
             <div>
@@ -325,15 +390,42 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    const nextPass = e.target.value;
+                    setPassword(nextPass);
+                    if (authErrors.password && nextPass.length >= 6) {
+                      setAuthErrors((prev) => ({ ...prev, password: '' }));
+                    }
+                  }}
                   placeholder={t('auth.passwordPlaceholder')}
-                  className="w-full rounded-xl border border-stone-300 py-3 pl-10 pr-3.5 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  className={`w-full rounded-xl border py-3 pl-10 pr-11 text-sm font-medium focus:outline-none focus:ring-2 ${
+                    authErrors.password
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                      : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                  }`}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
+              {authErrors.password && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {authErrors.password}
+                </p>
+              )}
             </div>
 
             <button

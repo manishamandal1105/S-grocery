@@ -36,6 +36,7 @@ import {
 } from '../components/SearchInputWithVoice';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { formatINR, formatQty, isToday } from '../utils/formatters';
+import { sanitizeIndianPhone, isValidIndianMobile } from '../utils/validators';
 import { buildBillShareLink } from '../utils/whatsappLink';
 import { downloadBillReceiptPdf } from '../utils/pdfExport';
 import {
@@ -203,6 +204,7 @@ export default function Billing({
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
+  const [quickCustErrors, setQuickCustErrors] = useState({ name: '', phone: '' });
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -452,7 +454,13 @@ export default function Billing({
 
   const handleQuickCustomerSave = async (e) => {
     e.preventDefault();
-    if (!newCustName.trim() || !newCustPhone.trim()) return;
+    const nextErrors = {
+      name: !newCustName.trim() ? t('khata.customerNameRequired') : '',
+      phone: !isValidIndianMobile(newCustPhone) ? t('auth.invalidMobile') : '',
+    };
+    setQuickCustErrors(nextErrors);
+    if (nextErrors.name || nextErrors.phone) return;
+
     const created = await onQuickAddCustomer({
       name: newCustName.trim(),
       phone: newCustPhone.trim(),
@@ -464,6 +472,7 @@ export default function Billing({
     }
     setNewCustName('');
     setNewCustPhone('');
+    setQuickCustErrors({ name: '', phone: '' });
     setShowAddCustomer(false);
     setError('');
   };
@@ -958,52 +967,90 @@ export default function Billing({
             </div>
 
             {/* Split Inputs */}
-            {payMode === 'split' && (
-              <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-stone-50 p-3">
-                <div>
-                  <label className="mb-1 block text-[10px] font-bold text-stone-600">
-                    {t('billing.cashAmount')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="decimal"
-                    value={splitCash}
-                    onChange={(e) => setSplitCash(e.target.value)}
-                    className="w-full rounded-xl border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold"
-                  />
+            {payMode === 'split' && (() => {
+              const splitEntered = Number(
+                (
+                  parseFloat(splitCash || 0) +
+                  parseFloat(splitUpi || 0) +
+                  parseFloat(splitBaki || 0)
+                ).toFixed(2)
+              );
+              const splitDiff = Number((totalAmount - splitEntered).toFixed(2));
+              const isMatched = Math.abs(splitDiff) <= 0.5;
+
+              return (
+                <div className="mt-3 rounded-2xl bg-stone-50 p-3">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-stone-600">
+                        {t('billing.cashAmount')}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputMode="decimal"
+                        value={splitCash}
+                        onChange={(e) => {
+                          if (Number(e.target.value) < 0) return;
+                          setSplitCash(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-stone-600">
+                        {t('billing.upiAmount')}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputMode="decimal"
+                        value={splitUpi}
+                        onChange={(e) => {
+                          if (Number(e.target.value) < 0) return;
+                          setSplitUpi(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-red-700">
+                        {t('billing.bakiAmount')}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputMode="decimal"
+                        value={splitBaki}
+                        onChange={(e) => {
+                          if (Number(e.target.value) < 0) return;
+                          setSplitBaki(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-red-300 bg-white px-2.5 py-2 text-sm font-bold text-red-700"
+                      />
+                    </div>
+                  </div>
+                  <p
+                    className={`mt-2 text-[11px] font-bold ${
+                      isMatched
+                        ? 'text-emerald-700'
+                        : splitDiff > 0
+                        ? 'text-amber-700'
+                        : 'text-red-600'
+                    }`}
+                  >
+                    {isMatched
+                      ? `✓ ${t('billing.splitMatched')}`
+                      : splitDiff > 0
+                      ? t('billing.splitRemaining', { amount: splitDiff.toFixed(2) })
+                      : t('billing.splitOver', { amount: Math.abs(splitDiff).toFixed(2) })}
+                  </p>
                 </div>
-                <div>
-                  <label className="mb-1 block text-[10px] font-bold text-stone-600">
-                    {t('billing.upiAmount')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="decimal"
-                    value={splitUpi}
-                    onChange={(e) => setSplitUpi(e.target.value)}
-                    className="w-full rounded-xl border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[10px] font-bold text-red-700">
-                    {t('billing.bakiAmount')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="decimal"
-                    value={splitBaki}
-                    onChange={(e) => setSplitBaki(e.target.value)}
-                    className="w-full rounded-xl border border-red-300 bg-white px-2.5 py-2 text-sm font-bold text-red-700"
-                  />
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Customer Selector */}
             <div className="mt-3">
@@ -1357,6 +1404,7 @@ export default function Billing({
       {showAddCustomer && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
           <form
+            noValidate
             onSubmit={handleQuickCustomerSave}
             className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
           >
@@ -1366,31 +1414,63 @@ export default function Billing({
               </h3>
               <button
                 type="button"
-                onClick={() => setShowAddCustomer(false)}
+                onClick={() => {
+                  setQuickCustErrors({ name: '', phone: '' });
+                  setShowAddCustomer(false);
+                }}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              <input
-                required
-                type="text"
-                value={newCustName}
-                onChange={(e) => setNewCustName(e.target.value)}
-                placeholder={t('khata.customerName')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-              />
-              <input
-                required
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={newCustPhone}
-                onChange={(e) => setNewCustPhone(e.target.value)}
-                placeholder={t('khata.customerPhone')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-              />
+              <div>
+                <input
+                  required
+                  type="text"
+                  value={newCustName}
+                  onChange={(e) => {
+                    setNewCustName(e.target.value);
+                    if (quickCustErrors.name) {
+                      setQuickCustErrors((prev) => ({ ...prev, name: '' }));
+                    }
+                  }}
+                  placeholder={t('khata.customerName')}
+                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                    quickCustErrors.name ? 'border-red-400' : 'border-stone-300'
+                  }`}
+                />
+                {quickCustErrors.name && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">
+                    {quickCustErrors.name}
+                  </p>
+                )}
+              </div>
+              <div>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={newCustPhone}
+                  onChange={(e) => {
+                    const clean = sanitizeIndianPhone(e.target.value);
+                    setNewCustPhone(clean);
+                    if (quickCustErrors.phone && isValidIndianMobile(clean)) {
+                      setQuickCustErrors((prev) => ({ ...prev, phone: '' }));
+                    }
+                  }}
+                  placeholder={t('khata.customerPhone')}
+                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                    quickCustErrors.phone ? 'border-red-400' : 'border-stone-300'
+                  }`}
+                />
+                {quickCustErrors.phone && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">
+                    {quickCustErrors.phone}
+                  </p>
+                )}
+              </div>
             </div>
             <button
               type="submit"

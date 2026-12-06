@@ -11,6 +11,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { formatINR, todayISO } from '../utils/formatters';
+import { sanitizeIndianPhone, isValidIndianMobile } from '../utils/validators';
 import {
   SearchInputWithVoice,
   VoiceSearchBanner,
@@ -35,6 +36,7 @@ export default function Mahajan({
   const [showAddSupp, setShowAddSupp] = useState(false);
   const [suppName, setSuppName] = useState('');
   const [suppPhone, setSuppPhone] = useState('');
+  const [suppErrors, setSuppErrors] = useState({ name: '', phone: '' });
 
   // Supplier Tx Modal
   const [txModal, setTxModal] = useState(null); // { supplierId, type: 'PURCHASE' | 'PAID' }
@@ -75,7 +77,16 @@ export default function Mahajan({
 
   const handleSaveSupplier = async (e) => {
     e.preventDefault();
-    if (!suppName.trim()) return;
+    const nextErrors = {
+      name: !suppName.trim() ? t('mahajan.supplierNameRequired') : '',
+      phone:
+        suppPhone.trim() && !isValidIndianMobile(suppPhone)
+          ? t('auth.invalidMobile')
+          : '',
+    };
+    setSuppErrors(nextErrors);
+    if (nextErrors.name || nextErrors.phone) return;
+
     const created = await onSaveSupplier({
       name: suppName.trim(),
       phone: suppPhone.trim(),
@@ -83,6 +94,7 @@ export default function Mahajan({
     });
     setSuppName('');
     setSuppPhone('');
+    setSuppErrors({ name: '', phone: '' });
     setShowAddSupp(false);
     if (created?.id) setSelectedSupplierId(created.id);
   };
@@ -377,6 +389,7 @@ export default function Mahajan({
             {showAddSupp && (
               <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
                 <form
+                  noValidate
                   onSubmit={handleSaveSupplier}
                   className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
                 >
@@ -386,30 +399,56 @@ export default function Mahajan({
                     </h3>
                     <button
                       type="button"
-                      onClick={() => setShowAddSupp(false)}
+                      onClick={() => {
+                        setSuppErrors({ name: '', phone: '' });
+                        setShowAddSupp(false);
+                      }}
                       className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
                   <div className="mt-4 space-y-3">
-                    <input
-                      required
-                      type="text"
-                      value={suppName}
-                      onChange={(e) => setSuppName(e.target.value)}
-                      placeholder={t('mahajan.supplierName')}
-                      className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-                    />
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={suppPhone}
-                      onChange={(e) => setSuppPhone(e.target.value)}
-                      placeholder={t('mahajan.supplierPhone')}
-                      className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-                    />
+                    <div>
+                      <input
+                        required
+                        type="text"
+                        value={suppName}
+                        onChange={(e) => {
+                          setSuppName(e.target.value);
+                          if (suppErrors.name) setSuppErrors((prev) => ({ ...prev, name: '' }));
+                        }}
+                        placeholder={t('mahajan.supplierName')}
+                        className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                          suppErrors.name ? 'border-red-400' : 'border-stone-300'
+                        }`}
+                      />
+                      {suppErrors.name && (
+                        <p className="mt-1 text-[11px] font-semibold text-red-600">{suppErrors.name}</p>
+                      )}
+                    </div>
+                    <div>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={suppPhone}
+                        onChange={(e) => {
+                          const clean = sanitizeIndianPhone(e.target.value);
+                          setSuppPhone(clean);
+                          if (suppErrors.phone && (!clean || isValidIndianMobile(clean))) {
+                            setSuppErrors((prev) => ({ ...prev, phone: '' }));
+                          }
+                        }}
+                        placeholder={t('mahajan.supplierPhone')}
+                        className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                          suppErrors.phone ? 'border-red-400' : 'border-stone-300'
+                        }`}
+                      />
+                      {suppErrors.phone && (
+                        <p className="mt-1 text-[11px] font-semibold text-red-600">{suppErrors.phone}</p>
+                      )}
+                    </div>
                   </div>
                   <button
                     type="submit"

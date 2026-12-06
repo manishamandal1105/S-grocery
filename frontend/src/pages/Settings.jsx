@@ -3,6 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Store, CheckCircle2, LogOut, Languages, Camera, Trash2, AlertCircle, Sun, Moon } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
 import { uploadImageToBucket } from '../utils/imageUpload';
+import {
+  sanitizeIndianPhone,
+  isValidIndianMobile,
+  isValidUpiId,
+} from '../utils/validators';
 
 export default function Settings({ shopId, shop, theme = 'light', onSetTheme, onSaveShop, onLogout }) {
   const { t, i18n } = useTranslation();
@@ -15,6 +20,12 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [savedToast, setSavedToast] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({
+    shopName: '',
+    ownerName: '',
+    phone: '',
+    upiId: '',
+  });
 
   useEffect(() => {
     if (shop) {
@@ -48,7 +59,22 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    if (!shopName.trim() || !ownerName.trim()) return;
+    const nextErrors = {
+      shopName: !shopName.trim() ? t('auth.shopNameRequired') : '',
+      ownerName: !ownerName.trim() ? t('auth.ownerNameRequired') : '',
+      phone: phone.trim() && !isValidIndianMobile(phone) ? t('auth.invalidMobile') : '',
+      upiId: upiId.trim() && !isValidUpiId(upiId) ? t('auth.invalidUpi') : '',
+    };
+    setFieldErrors(nextErrors);
+    if (
+      nextErrors.shopName ||
+      nextErrors.ownerName ||
+      nextErrors.phone ||
+      nextErrors.upiId
+    ) {
+      return;
+    }
+
     await onSaveShop({
       shop_name: shopName.trim(),
       owner_name: ownerName.trim(),
@@ -150,7 +176,7 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
           </div>
         </div>
 
-        <form onSubmit={handleSaveSettings} className="space-y-4">
+        <form noValidate onSubmit={handleSaveSettings} className="space-y-4">
           {/* Shop Image Upload */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-stone-600">
@@ -212,9 +238,23 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
               required
               type="text"
               value={shopName}
-              onChange={(e) => setShopName(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-semibold focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              onChange={(e) => {
+                setShopName(e.target.value);
+                if (fieldErrors.shopName) {
+                  setFieldErrors((prev) => ({ ...prev, shopName: '' }));
+                }
+              }}
+              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 ${
+                fieldErrors.shopName
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                  : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+              }`}
             />
+            {fieldErrors.shopName && (
+              <p className="mt-1 text-[11px] font-semibold text-red-600">
+                {fieldErrors.shopName}
+              </p>
+            )}
           </div>
 
           <div>
@@ -225,9 +265,23 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
               required
               type="text"
               value={ownerName}
-              onChange={(e) => setOwnerName(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-semibold focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              onChange={(e) => {
+                setOwnerName(e.target.value);
+                if (fieldErrors.ownerName) {
+                  setFieldErrors((prev) => ({ ...prev, ownerName: '' }));
+                }
+              }}
+              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 ${
+                fieldErrors.ownerName
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                  : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+              }`}
             />
+            {fieldErrors.ownerName && (
+              <p className="mt-1 text-[11px] font-semibold text-red-600">
+                {fieldErrors.ownerName}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -237,11 +291,27 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
                 maxLength={10}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-semibold focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                onChange={(e) => {
+                  const clean = sanitizeIndianPhone(e.target.value);
+                  setPhone(clean);
+                  if (fieldErrors.phone && (!clean || isValidIndianMobile(clean))) {
+                    setFieldErrors((prev) => ({ ...prev, phone: '' }));
+                  }
+                }}
+                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 ${
+                  fieldErrors.phone
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                    : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                }`}
               />
+              {fieldErrors.phone && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {fieldErrors.phone}
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-600">
@@ -250,10 +320,24 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
               <input
                 type="text"
                 value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
+                onChange={(e) => {
+                  setUpiId(e.target.value);
+                  if (fieldErrors.upiId) {
+                    setFieldErrors((prev) => ({ ...prev, upiId: '' }));
+                  }
+                }}
                 placeholder="name@ybl"
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-semibold focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 ${
+                  fieldErrors.upiId
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                    : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                }`}
               />
+              {fieldErrors.upiId && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {fieldErrors.upiId}
+                </p>
+              )}
             </div>
           </div>
 

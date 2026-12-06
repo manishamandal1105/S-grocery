@@ -17,6 +17,7 @@ import {
 } from '../components/SearchInputWithVoice';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { formatINR, daysSince } from '../utils/formatters';
+import { sanitizeIndianPhone, isValidIndianMobile } from '../utils/validators';
 import { buildTagadaLink } from '../utils/whatsappLink';
 import { downloadCustomerKhataPdf } from '../utils/pdfExport';
 
@@ -41,6 +42,7 @@ export default function BakiKhata({
   const [custPhone, setCustPhone] = useState('');
   const [custAddress, setCustAddress] = useState('');
   const [custInitBaki, setCustInitBaki] = useState('');
+  const [custErrors, setCustErrors] = useState({ name: '', phone: '' });
 
   // Diyechi / Peyechi Modal
   const [entryModal, setEntryModal] = useState(null); // { customerId, type: 'DIYECHI' | 'PEYECHI' }
@@ -99,7 +101,13 @@ export default function BakiKhata({
 
   const handleCreateCustomer = async (e) => {
     e.preventDefault();
-    if (!custName.trim() || !custPhone.trim()) return;
+    const nextErrors = {
+      name: !custName.trim() ? t('khata.customerNameRequired') : '',
+      phone: !isValidIndianMobile(custPhone) ? t('auth.invalidMobile') : '',
+    };
+    setCustErrors(nextErrors);
+    if (nextErrors.name || nextErrors.phone) return;
+
     const created = await onSaveCustomer({
       name: custName.trim(),
       phone: custPhone.trim(),
@@ -110,6 +118,7 @@ export default function BakiKhata({
     setCustPhone('');
     setCustAddress('');
     setCustInitBaki('');
+    setCustErrors({ name: '', phone: '' });
     setShowAddModal(false);
     if (created?.id) setSelectedCustomerId(created.id);
   };
@@ -544,6 +553,7 @@ export default function BakiKhata({
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
           <form
+            noValidate
             onSubmit={handleCreateCustomer}
             className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
           >
@@ -551,31 +561,57 @@ export default function BakiKhata({
               <h3 className="text-base font-bold text-stone-900">{t('khata.addCustomer')}</h3>
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => {
+                  setCustErrors({ name: '', phone: '' });
+                  setShowAddModal(false);
+                }}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              <input
-                required
-                type="text"
-                value={custName}
-                onChange={(e) => setCustName(e.target.value)}
-                placeholder={t('khata.customerName')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-              />
-              <input
-                required
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={custPhone}
-                onChange={(e) => setCustPhone(e.target.value)}
-                placeholder={t('khata.customerPhone')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-              />
+              <div>
+                <input
+                  required
+                  type="text"
+                  value={custName}
+                  onChange={(e) => {
+                    setCustName(e.target.value);
+                    if (custErrors.name) setCustErrors((prev) => ({ ...prev, name: '' }));
+                  }}
+                  placeholder={t('khata.customerName')}
+                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                    custErrors.name ? 'border-red-400' : 'border-stone-300'
+                  }`}
+                />
+                {custErrors.name && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">{custErrors.name}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={custPhone}
+                  onChange={(e) => {
+                    const clean = sanitizeIndianPhone(e.target.value);
+                    setCustPhone(clean);
+                    if (custErrors.phone && isValidIndianMobile(clean)) {
+                      setCustErrors((prev) => ({ ...prev, phone: '' }));
+                    }
+                  }}
+                  placeholder={t('khata.customerPhone')}
+                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                    custErrors.phone ? 'border-red-400' : 'border-stone-300'
+                  }`}
+                />
+                {custErrors.phone && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">{custErrors.phone}</p>
+                )}
+              </div>
               <input
                 type="text"
                 value={custAddress}

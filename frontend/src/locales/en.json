@@ -29,9 +29,13 @@
     "signupTab": "Sign Up",
     "mobileOrEmail": "Mobile Number (10 digits)",
     "mobileOrEmailPlaceholder": "9876543210",
-    "invalidMobile": "Please enter a valid 10-digit mobile number.",
+    "invalidMobile": "Please enter a valid 10-digit Indian mobile number (starts with 6-9).",
+    "invalidEmail": "Please enter a valid email address.",
     "password": "Password",
     "passwordPlaceholder": "At least 6 characters",
+    "invalidPassword": "Password must be at least 6 characters.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "loginBtn": "Sign In to Shop",
     "signupBtn": "Create Account",
     "signupSuccess": "Account created! Please check your email to verify, then sign in.",
@@ -48,6 +52,7 @@
     "phonePlaceholder": "9876543210",
     "upiId": "Your UPI ID (for QR payments)",
     "upiPlaceholder": "e.g. 9876543210@ybl or shop@okaxis",
+    "invalidUpi": "Enter a valid UPI ID (e.g. 9876543210@ybl or shop@okaxis).",
     "saveShopBtn": "Save & Open Shop",
     "logout": "Sign Out"
   },
@@ -101,6 +106,9 @@
     "upiAmount": "UPI Received (₹)",
     "bakiAmount": "Credit Added (₹)",
     "splitMismatch": "Cash + UPI + Credit must equal ₹{{total}}",
+    "splitRemaining": "Remaining to split: ₹{{amount}}",
+    "splitOver": "Split total exceeds bill by ₹{{amount}}",
+    "splitMatched": "Split total matches bill",
     "saveBill": "Save Bill",
     "showUpiQr": "Show UPI QR & Save Bill",
     "billSaved": "Bill saved successfully!",
@@ -173,7 +181,8 @@
     "note": "Note (e.g. Grocery credit / Cash paid)",
     "saveEntry": "Save Entry",
     "back": "Back",
-    "voiceListening": "Listening... speak customer name or phone"
+    "voiceListening": "Listening... speak customer name or phone",
+    "customerNameRequired": "Please enter customer name."
   },
   "inventory": {
     "title": "Stock & Inventory",
@@ -221,7 +230,9 @@
     "catalogStarterTag": "Kirana DB",
     "catalogSharedTag": "Shared DB",
     "catalogOnlineTag": "Online DB",
-    "catalogCustomHint": "Not in list? Just keep typing to add your own custom item."
+    "catalogCustomHint": "Not in list? Just keep typing to add your own custom item.",
+    "sellingPriceInvalid": "Selling price must be greater than ₹0.",
+    "lossWarning": "Selling price is lower than buying price — this will record a loss."
   },
   "mahajan": {
     "tabMahajan": "Suppliers",
@@ -233,7 +244,8 @@
     "totalPayable": "Total Supplier Payable",
     "addSupplier": "+ Add Supplier",
     "supplierName": "Supplier / Wholesaler Name",
-    "supplierPhone": "Phone Number",
+    "supplierNameRequired": "Please enter supplier name.",
+    "supplierPhone": "Phone Number (10 digits, optional)",
     "purchase": "Purchase (+ Payable)",
     "paid": "Paid (- Settled)",
     "settled": "Settled",

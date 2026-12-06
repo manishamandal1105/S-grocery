@@ -29,9 +29,13 @@
     "signupTab": "Sign Up",
     "mobileOrEmail": "Mobile Number (10 digits)",
     "mobileOrEmailPlaceholder": "9876543210",
-    "invalidMobile": "Sothik 10 songkhar mobile number din.",
+    "invalidMobile": "6-9 diye shuru howa sothik 10 songkhar mobile number din.",
+    "invalidEmail": "Doya kore sothik email address din.",
     "password": "Password",
     "passwordPlaceholder": "Kompokkhe 6 okkhor",
+    "invalidPassword": "Password kompokkhe 6 okkhorer hote hobe.",
+    "showPassword": "Password dekhun",
+    "hidePassword": "Password lukan",
     "loginBtn": "Dokan-e Dhukun",
     "signupBtn": "Account Khulun",
     "signupSuccess": "Account toiri hoyeche! Verify kore sign in korun.",
@@ -48,6 +52,7 @@
     "phonePlaceholder": "9876543210",
     "upiId": "Apnar UPI ID (QR payment-er jonno)",
     "upiPlaceholder": "Jemon: 9876543210@ybl",
+    "invalidUpi": "Sothik UPI ID din (jemon: 9876543210@ybl ba shop@okaxis).",
     "saveShopBtn": "Save Kore Dokan Chalu Korun",
     "logout": "Log Out"
   },
@@ -101,6 +106,9 @@
     "upiAmount": "UPI Pelen (₹)",
     "bakiAmount": "Baki Thaklo (₹)",
     "splitMismatch": "Nagad + UPI + Baki mile mot ₹{{total}} hote hobe",
+    "splitRemaining": "Aro ₹{{amount}} bhag korte baki",
+    "splitOver": "Mot bill-er cheye ₹{{amount}} beshi hoye geche",
+    "splitMatched": "Mot bill mileche",
     "saveBill": "Bill Save Korun",
     "showUpiQr": "UPI QR Dekhan & Save",
     "billSaved": "Bill save hoye geche!",
@@ -173,7 +181,8 @@
     "note": "Note (Jemon: Chal-Dal baki / Nagad joma)",
     "saveEntry": "Khatay Likhun",
     "back": "Phire Jan",
-    "voiceListening": "Shunchi... kreta-r naam ba phone bolun"
+    "voiceListening": "Shunchi... kreta-r naam ba phone bolun",
+    "customerNameRequired": "Doya kore kreta-r naam likhun."
   },
   "inventory": {
     "title": "Stock & Jinispotro",
@@ -221,7 +230,9 @@
     "catalogStarterTag": "Kirana DB",
     "catalogSharedTag": "Shared DB",
     "catalogOnlineTag": "Online DB",
-    "catalogCustomHint": "List-e na thakle nijer moto naam likhe save korun."
+    "catalogCustomHint": "List-e na thakle nijer moto naam likhe save korun.",
+    "sellingPriceInvalid": "Becha daam ₹0-er beshi hote hobe.",
+    "lossWarning": "Becha daam kena daam-er cheye kom — ete loksan hobe."
   },
   "mahajan": {
     "tabMahajan": "Mahajan Khata",
@@ -233,7 +244,8 @@
     "totalPayable": "Mot Mahajan Baki",
     "addSupplier": "+ Notun Mahajan",
     "supplierName": "Mahajan / Company Naam",
-    "supplierPhone": "Mobile Number",
+    "supplierNameRequired": "Doya kore mahajan-er naam likhun.",
+    "supplierPhone": "Mobile Number (10 digits, optional)",
     "purchase": "Maal Kinlam (+ Baki)",
     "paid": "Taka Dilam (- Joma)",
     "settled": "Porishodhit",

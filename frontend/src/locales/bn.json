@@ -29,9 +29,13 @@
     "signupTab": "নতুন অ্যাকাউন্ট",
     "mobileOrEmail": "মোবাইল নম্বর (১০ সংখ্যা)",
     "mobileOrEmailPlaceholder": "9876543210",
-    "invalidMobile": "দয়া করে সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।",
+    "invalidMobile": "দয়া করে ৬-৯ দিয়ে শুরু হওয়া সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।",
+    "invalidEmail": "দয়া করে সঠিক ইমেইল অ্যাড্রেস দিন।",
     "password": "পাসওয়ার্ড",
     "passwordPlaceholder": "কমপক্ষে ৬ অক্ষর",
+    "invalidPassword": "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+    "showPassword": "পাসওয়ার্ড দেখুন",
+    "hidePassword": "পাসওয়ার্ড লুকান",
     "loginBtn": "দোকানে প্রবেশ করুন",
     "signupBtn": "অ্যাকাউন্ট তৈরি করুন",
     "signupSuccess": "অ্যাকাউন্ট তৈরি হয়েছে! ইমেইল যাচাই করে লগইন করুন।",
@@ -48,6 +52,7 @@
     "phonePlaceholder": "9876543210",
     "upiId": "আপনার UPI আইডি (QR পেমেন্টের জন্য)",
     "upiPlaceholder": "যেমন: 9876543210@ybl",
+    "invalidUpi": "সঠিক UPI আইডি দিন (যেমন: 9876543210@ybl বা shop@okaxis)।",
     "saveShopBtn": "সেভ করে দোকান শুরু করুন",
     "logout": "লগ আউট"
   },
@@ -101,6 +106,9 @@
     "upiAmount": "UPI পেলেন (₹)",
     "bakiAmount": "বাকি থাকল (₹)",
     "splitMismatch": "নগদ + UPI + বাকি মিলে মোট ₹{{total}} হতে হবে",
+    "splitRemaining": "আরও ₹{{amount}} ভাগ করতে বাকি",
+    "splitOver": "মোট বিলের চেয়ে ₹{{amount}} বেশি হয়ে গেছে",
+    "splitMatched": "মোট বিল মিলেছে",
     "saveBill": "বিল সেভ করুন",
     "showUpiQr": "UPI QR দেখান ও বিল সেভ করুন",
     "billSaved": "বিল সফলভাবে সেভ হয়েছে!",
@@ -173,7 +181,8 @@
     "note": "মন্তব্য (যেমন: চাল-ডাল বাকি / নগদ জমা)",
     "saveEntry": "খাতায় লিখুন",
     "back": "ফিরে যান",
-    "voiceListening": "শুনছি... ক্রেতার নাম বা ফোন নম্বর বলুন"
+    "voiceListening": "শুনছি... ক্রেতার নাম বা ফোন নম্বর বলুন",
+    "customerNameRequired": "দয়া করে ক্রেতার নাম লিখুন।"
   },
   "inventory": {
     "title": "স্টক ও জিনিসপত্র",
@@ -221,7 +230,9 @@
     "catalogStarterTag": "কিরানা ডাটাবেস",
     "catalogSharedTag": "শেয়ার্ড ডাটাবেস",
     "catalogOnlineTag": "অনলাইন ডাটাবেস",
-    "catalogCustomHint": "তালিকায় না থাকলে নিজের মতো নাম লিখে সেভ করুন।"
+    "catalogCustomHint": "তালিকায় না থাকলে নিজের মতো নাম লিখে সেভ করুন।",
+    "sellingPriceInvalid": "বেচা দাম ₹0-এর বেশি হতে হবে।",
+    "lossWarning": "বেচা দাম কেনা দামের চেয়ে কম — এতে লোকসান হবে।"
   },
   "mahajan": {
     "tabMahajan": "মহাজন খাতা",
@@ -233,7 +244,8 @@
     "totalPayable": "মোট মহাজন বাকি",
     "addSupplier": "+ নতুন মহাজন",
     "supplierName": "মহাজন / কোম্পানির নাম",
-    "supplierPhone": "মোবাইল নম্বর",
+    "supplierNameRequired": "দয়া করে মহাজনের নাম লিখুন।",
+    "supplierPhone": "মোবাইল নম্বর (১০ সংখ্যা, ঐচ্ছিক)",
     "purchase": "মাল কিনলাম (+ বাকি)",
     "paid": "টাকা দিলাম (- জমা)",
     "settled": "পরিশোধিত",

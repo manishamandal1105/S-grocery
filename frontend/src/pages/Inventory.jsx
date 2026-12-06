@@ -72,6 +72,7 @@ export default function Inventory({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [searchingCatalog, setSearchingCatalog] = useState(false);
   const [catalogAutoFilled, setCatalogAutoFilled] = useState(false);
+  const [sellPriceError, setSellPriceError] = useState('');
   const nameVoice = useVoiceSearch({
     onResult: (spoken) => {
       setForm((prev) => ({ ...prev, name: spoken }));
@@ -239,6 +240,7 @@ export default function Inventory({
     setForm(EMPTY_FORM);
     setBarcodeLookupStatus('');
     setUploadError('');
+    setSellPriceError('');
     setCatalogSuggestions([]);
     setShowSuggestions(false);
     setCatalogAutoFilled(false);
@@ -248,6 +250,7 @@ export default function Inventory({
   const openEdit = (p) => {
     setBarcodeLookupStatus('');
     setUploadError('');
+    setSellPriceError('');
     setCatalogSuggestions([]);
     setShowSuggestions(false);
     setCatalogAutoFilled(false);
@@ -288,7 +291,13 @@ export default function Inventory({
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || form.selling_price === '') return;
+    if (!form.name.trim()) return;
+    const sellNum = Number(form.selling_price);
+    if (form.selling_price === '' || Number.isNaN(sellNum) || sellNum <= 0) {
+      setSellPriceError(t('inventory.sellingPriceInvalid'));
+      return;
+    }
+    setSellPriceError('');
     await onSaveProduct(form);
     setShowForm(false);
     setForm(EMPTY_FORM);
@@ -819,14 +828,38 @@ export default function Inventory({
                     required
                     type="number"
                     step="0.01"
-                    min="0"
+                    min="0.01"
                     inputMode="decimal"
                     value={form.selling_price}
-                    onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
-                    className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-bold"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, selling_price: val });
+                      if (sellPriceError && Number(val) > 0) {
+                        setSellPriceError('');
+                      }
+                    }}
+                    className={`w-full rounded-xl border px-3 py-2.5 text-sm font-bold ${
+                      sellPriceError ? 'border-red-400' : 'border-stone-300'
+                    }`}
                   />
                 </div>
               </div>
+
+              {sellPriceError && (
+                <p className="-mt-1 text-[11px] font-semibold text-red-600">
+                  {sellPriceError}
+                </p>
+              )}
+
+              {form.buying_price !== '' &&
+                form.selling_price !== '' &&
+                Number(form.selling_price) > 0 &&
+                Number(form.buying_price) > Number(form.selling_price) && (
+                  <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t('inventory.lossWarning')}</span>
+                  </p>
+                )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
