@@ -532,6 +532,8 @@ export default function App() {
         mode="setup"
         user={user}
         theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onCancelSetup={handleLogout}
         onShopSaved={async (profile) => {
           await saveShopProfile(user.id, profile);
           await refreshLocal(user.id);

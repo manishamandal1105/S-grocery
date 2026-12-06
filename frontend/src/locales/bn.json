@@ -54,6 +54,9 @@
     "upiPlaceholder": "যেমন: 9876543210@ybl",
     "invalidUpi": "সঠিক UPI আইডি দিন (যেমন: 9876543210@ybl বা shop@okaxis)।",
     "saveShopBtn": "সেভ করে দোকান শুরু করুন",
+    "backToLogin": "লগইনে ফিরে যান",
+    "skipSetup": "এখন এড়িয়ে যান",
+    "defaultOwner": "দোকান মালিক",
     "logout": "লগ আউট"
   },
   "dashboard": {

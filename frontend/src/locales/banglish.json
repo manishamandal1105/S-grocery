@@ -54,6 +54,9 @@
     "upiPlaceholder": "Jemon: 9876543210@ybl",
     "invalidUpi": "Sothik UPI ID din (jemon: 9876543210@ybl ba shop@okaxis).",
     "saveShopBtn": "Save Kore Dokan Chalu Korun",
+    "backToLogin": "Sign In-e Phirun",
+    "skipSetup": "Ekhon Skip Korun",
+    "defaultOwner": "Dokan Malik",
     "logout": "Log Out"
   },
   "dashboard": {

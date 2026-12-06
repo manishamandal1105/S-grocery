@@ -54,6 +54,9 @@
     "upiPlaceholder": "e.g. 9876543210@ybl or shop@okaxis",
     "invalidUpi": "Enter a valid UPI ID (e.g. 9876543210@ybl or shop@okaxis).",
     "saveShopBtn": "Save & Open Shop",
+    "backToLogin": "Back to Sign In",
+    "skipSetup": "Skip for now",
+    "defaultOwner": "Shop Owner",
     "logout": "Sign Out"
   },
   "dashboard": {

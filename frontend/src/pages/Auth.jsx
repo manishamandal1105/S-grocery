@@ -11,6 +11,7 @@ import {
   Moon,
   Eye,
   EyeOff,
+  ArrowLeft,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../lib/i18n';
@@ -30,7 +31,14 @@ function normalizeAuthEmail(input) {
   return null;
 }
 
-export default function Auth({ mode = 'login', user, theme = 'light', onToggleTheme, onShopSaved }) {
+export default function Auth({
+  mode = 'login',
+  user,
+  theme = 'light',
+  onToggleTheme,
+  onShopSaved,
+  onCancelSetup,
+}) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState('login'); // 'login' | 'signup'
   const [identifier, setIdentifier] = useState('');
@@ -129,11 +137,43 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
   };
 
   if (mode === 'setup' && user) {
+    const handleSkipSetup = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        await onShopSaved({
+          shop_name: t('app.name'),
+          owner_name: inferredPhone || t('auth.defaultOwner'),
+          phone: inferredPhone,
+          upi_id: '',
+          language: 'en',
+        });
+      } catch (err) {
+        setError(err.message || 'Could not open shop');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-100 dark:bg-transparent px-4 py-8">
         <div className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-card">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <Store className="h-6 w-6" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+              <Store className="h-6 w-6" />
+            </div>
+
+            {onCancelSetup && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={onCancelSetup}
+                className="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100 active:scale-95 disabled:opacity-60"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{t('auth.backToLogin')}</span>
+              </button>
+            )}
           </div>
 
           <h2 className="mt-4 text-xl font-extrabold text-stone-900">{t('auth.setupTitle')}</h2>
@@ -235,6 +275,15 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
             >
               <CheckCircle2 className="h-5 w-5" />
               <span>{t('auth.saveShopBtn')}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSkipSetup}
+              className="flex w-full items-center justify-center rounded-xl py-2 text-xs font-bold text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-60"
+            >
+              {t('auth.skipSetup')}
             </button>
           </form>
         </div>
