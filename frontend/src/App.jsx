@@ -55,6 +55,7 @@ export default function App() {
   const { t } = useTranslation();
 
   const [booting, setBooting] = useState(true);
+  const [checkingShop, setCheckingShop] = useState(false);
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [theme, setTheme] = useState(() => getSavedTheme());
@@ -418,9 +419,20 @@ export default function App() {
         if (event === 'SIGNED_IN' && nextUser) {
           pendingEntryPromptRef.current = true;
         }
-        setUser(nextUser);
         if (nextUser) {
-          await refreshAll(nextUser.id);
+          const cachedShop = await db.shops.get(nextUser.id);
+          if (!cachedShop) {
+            setCheckingShop(true);
+          }
+          setUser(nextUser);
+          try {
+            await refreshAll(nextUser.id);
+          } finally {
+            if (mounted) setCheckingShop(false);
+          }
+        } else {
+          setUser(null);
+          setCheckingShop(false);
         }
       });
       authSub = data.subscription;
@@ -501,7 +513,7 @@ export default function App() {
     await refreshLocal(shopId);
   };
 
-  if (booting) {
+  if (booting || (user && checkingShop && !bundle.shop)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-emerald-800 text-white">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-amber-300" />
@@ -519,6 +531,7 @@ export default function App() {
       <Auth
         mode="setup"
         user={user}
+        theme={theme}
         onShopSaved={async (profile) => {
           await saveShopProfile(user.id, profile);
           await refreshLocal(user.id);

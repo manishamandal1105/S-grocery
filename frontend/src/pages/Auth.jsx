@@ -30,8 +30,8 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
       : '';
   const [shopName, setShopName] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [phone, setPhone] = useState(inferredPhone);
   const [upiId, setUpiId] = useState('');
+  const [setupErrors, setSetupErrors] = useState({ shopName: '', ownerName: '' });
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
@@ -70,14 +70,20 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
 
   const handleShopSetupSubmit = async (e) => {
     e.preventDefault();
-    if (!shopName.trim() || !ownerName.trim()) return;
+    const nextErrors = {
+      shopName: !shopName.trim() ? t('auth.shopNameRequired') : '',
+      ownerName: !ownerName.trim() ? t('auth.ownerNameRequired') : '',
+    };
+    setSetupErrors(nextErrors);
+    if (nextErrors.shopName || nextErrors.ownerName) return;
+
     setLoading(true);
     setError('');
     try {
       await onShopSaved({
         shop_name: shopName.trim(),
         owner_name: ownerName.trim(),
-        phone: phone.trim(),
+        phone: inferredPhone,
         upi_id: upiId.trim(),
         language: 'en',
       });
@@ -106,7 +112,7 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
             </div>
           )}
 
-          <form onSubmit={handleShopSetupSubmit} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleShopSetupSubmit} className="mt-5 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
                 {t('auth.shopName')} *
@@ -115,10 +121,24 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
                 required
                 type="text"
                 value={shopName}
-                onChange={(e) => setShopName(e.target.value)}
+                onChange={(e) => {
+                  setShopName(e.target.value);
+                  if (setupErrors.shopName) {
+                    setSetupErrors((prev) => ({ ...prev, shopName: '' }));
+                  }
+                }}
                 placeholder={t('auth.shopNamePlaceholder')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium focus:outline-none focus:ring-2 ${
+                  setupErrors.shopName
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                    : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                }`}
               />
+              {setupErrors.shopName && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {setupErrors.shopName}
+                </p>
+              )}
             </div>
 
             <div>
@@ -129,23 +149,24 @@ export default function Auth({ mode = 'login', user, theme = 'light', onToggleTh
                 required
                 type="text"
                 value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
+                onChange={(e) => {
+                  setOwnerName(e.target.value);
+                  if (setupErrors.ownerName) {
+                    setSetupErrors((prev) => ({ ...prev, ownerName: '' }));
+                  }
+                }}
                 placeholder={t('auth.ownerNamePlaceholder')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium focus:outline-none focus:ring-2 ${
+                  setupErrors.ownerName
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                    : 'border-stone-300 focus:border-emerald-600 focus:ring-emerald-200'
+                }`}
               />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-stone-700">{t('auth.phone')}</label>
-              <input
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder={t('auth.phonePlaceholder')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-              />
+              {setupErrors.ownerName && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                  {setupErrors.ownerName}
+                </p>
+              )}
             </div>
 
             <div>

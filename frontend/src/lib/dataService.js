@@ -47,17 +47,25 @@ export async function syncFromCloud(shopId) {
   let suppTxData = null;
   let expData = null;
 
+  let usedApiBundle = false;
   if (isApiConfigured) {
-    const bundle = await apiRequest('GET', '/api/sync/bundle');
-    shopData = bundle.shop;
-    prodData = bundle.products;
-    custData = bundle.customers;
-    billData = bundle.bills;
-    khataData = bundle.khata_transactions;
-    suppData = bundle.suppliers;
-    suppTxData = bundle.supplier_transactions;
-    expData = bundle.expenses;
-  } else {
+    try {
+      const bundle = await apiRequest('GET', '/api/sync/bundle');
+      shopData = bundle.shop;
+      prodData = bundle.products;
+      custData = bundle.customers;
+      billData = bundle.bills;
+      khataData = bundle.khata_transactions;
+      suppData = bundle.suppliers;
+      suppTxData = bundle.supplier_transactions;
+      expData = bundle.expenses;
+      usedApiBundle = true;
+    } catch {
+      // Fallback directly to Supabase if Render API is sleeping or unreachable
+    }
+  }
+
+  if (!usedApiBundle) {
     const [
       shopRes,
       prodRes,
