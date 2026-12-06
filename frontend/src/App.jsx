@@ -89,7 +89,8 @@ export default function App() {
       return false;
     }
   });
-  const [permissionPromptOpen, setPermissionPromptOpen] = useState(false);
+  const [blockedModalOpen, setBlockedModalOpen] = useState(false);
+  const [blockedModalFeedback, setBlockedModalFeedback] = useState('');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushFeedback, setPushFeedback] = useState('');
   const [popupToast, setPopupToast] = useState(null);
@@ -180,7 +181,7 @@ export default function App() {
       body: bodyText,
       tag: 'gramin-instant-alerts',
     });
-  }, [user, notificationPermission, notifications, readNotificationIds, bundle.shop?.shop_name, t]);
+  }, [user, alertsActive, notifications, readNotificationIds, bundle.shop?.shop_name, t]);
 
   const handleMarkAllRead = () => {
     const next = new Set(readNotificationIds);
@@ -212,58 +213,74 @@ export default function App() {
     );
   };
 
-  const handleTurnOnClick = () => {
+  const handleTurnOnClick = async () => {
     setPushFeedback('');
-    setPermissionPromptOpen(true);
-  };
+    const currentPerm = getNotificationPermission();
+    setNotificationPermission(currentPerm);
 
-  const handleAllowPrompt = async () => {
+    if (currentPerm === 'denied') {
+      setBlockedModalFeedback('');
+      setBlockedModalOpen(true);
+      return;
+    }
+
     setPushBusy(true);
-    setPushFeedback('');
     const appTitle = bundle.shop?.shop_name || t('app.name');
     const welcomeMsg = t('notifications.pushEnabledSuccess');
     try {
+      // Triggers native browser Allow/Block prompt directly inside click gesture
       const res = await subscribeToWebPush(shopId, {
         welcomeTitle: appTitle,
         welcomeBody: welcomeMsg,
       });
-      setPermissionPromptOpen(false);
-      setNotificationPermission(res.permission || getNotificationPermission());
-      if (res.permission === 'granted') {
+      const finalPerm = res.permission || getNotificationPermission();
+      setNotificationPermission(finalPerm);
+      if (finalPerm === 'granted') {
         setAlertsEnabled(true);
         try {
           localStorage.setItem('gramin_alerts_enabled', 'true');
         } catch {
           // ignore storage errors
         }
+        setBlockedModalOpen(false);
+        setBlockedModalFeedback('');
         setPushFeedback(welcomeMsg);
         showPopupToast(appTitle, welcomeMsg);
-      } else if (res.permission === 'denied') {
+      } else if (finalPerm === 'denied') {
         setAlertsEnabled(false);
+        setBlockedModalFeedback('');
+        setBlockedModalOpen(true);
         setPushFeedback(t('notifications.permissionBlocked'));
       } else {
         setAlertsEnabled(false);
         setPushFeedback(t('notifications.permissionDismissed'));
       }
-    } catch (err) {
-      setPermissionPromptOpen(false);
-      setNotificationPermission(getNotificationPermission());
+    } catch {
+      const fallbackPerm = getNotificationPermission();
+      setNotificationPermission(fallbackPerm);
       setAlertsEnabled(false);
-      setPushFeedback(err?.message || t('notifications.permissionBlocked'));
+      if (fallbackPerm === 'denied') {
+        setBlockedModalFeedback('');
+        setBlockedModalOpen(true);
+        setPushFeedback(t('notifications.permissionBlocked'));
+      } else {
+        setPushFeedback(t('notifications.permissionDismissed'));
+      }
     } finally {
       setPushBusy(false);
     }
   };
 
-  const handleDenyPrompt = () => {
-    setPermissionPromptOpen(false);
-    setAlertsEnabled(false);
-    try {
-      localStorage.setItem('gramin_alerts_enabled', 'false');
-    } catch {
-      // ignore storage errors
+  const handleRecheckBlocked = async () => {
+    const latest = getNotificationPermission();
+    setNotificationPermission(latest);
+    if (latest === 'granted') {
+      setBlockedModalOpen(false);
+      setBlockedModalFeedback('');
+      await handleTurnOnClick();
+      return;
     }
-    setPushFeedback(t('notifications.permissionDismissed'));
+    setBlockedModalFeedback(t('notifications.stillBlockedMsg'));
   };
 
   const handleDisablePush = async () => {
@@ -637,7 +654,6 @@ export default function App() {
       <NotificationPanel
         isOpen={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
-        appName={bundle.shop?.shop_name || t('app.name')}
         notifications={notifications}
         readIds={readNotificationIds}
         unreadCount={unreadNotifications}
@@ -648,10 +664,14 @@ export default function App() {
         alertsActive={alertsActive}
         pushBusy={pushBusy}
         pushFeedback={pushFeedback}
-        permissionPromptOpen={permissionPromptOpen}
+        blockedModalOpen={blockedModalOpen}
+        blockedModalFeedback={blockedModalFeedback}
         onTurnOnClick={handleTurnOnClick}
-        onAllowPrompt={handleAllowPrompt}
-        onDenyPrompt={handleDenyPrompt}
+        onRecheckBlocked={handleRecheckBlocked}
+        onCloseBlockedModal={() => {
+          setBlockedModalOpen(false);
+          setBlockedModalFeedback('');
+        }}
         onDisablePush={handleDisablePush}
         onTestPush={handleTestPush}
       />

@@ -12,6 +12,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Send,
+  ShieldAlert,
 } from 'lucide-react';
 
 function NotificationIcon({ type, severity }) {
@@ -51,7 +52,6 @@ function NotificationIcon({ type, severity }) {
 export default function NotificationPanel({
   isOpen,
   onClose,
-  appName = 'Gramin Dokan',
   notifications = [],
   readIds,
   unreadCount = 0,
@@ -62,14 +62,22 @@ export default function NotificationPanel({
   alertsActive = false,
   pushBusy = false,
   pushFeedback = '',
-  permissionPromptOpen = false,
+  blockedModalOpen = false,
+  blockedModalFeedback = '',
   onTurnOnClick,
-  onAllowPrompt,
-  onDenyPrompt,
+  onRecheckBlocked,
+  onCloseBlockedModal,
   onDisablePush,
   onTestPush,
 }) {
   const { t } = useTranslation();
+
+  const blockedSteps = [
+    t('notifications.blockedStep1'),
+    t('notifications.blockedStep2'),
+    t('notifications.blockedStep3'),
+    t('notifications.blockedStep4'),
+  ];
 
   return (
     <>
@@ -243,43 +251,77 @@ export default function NotificationPanel({
         </>
       )}
 
-      {/* Centered Permission Popup Dialog (matching mobile/browser Allow / Don't Allow prompt) */}
-      {permissionPromptOpen && (
+      {/* Dedicated Popup Card when Browser Settings Block Notifications */}
+      {blockedModalOpen && (
         <div
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
-          onClick={onDenyPrompt}
+          onClick={onCloseBlockedModal}
         >
           <div
             role="alertdialog"
             aria-modal="true"
-            aria-label={t('notifications.promptTitle', { name: appName })}
+            aria-label={t('notifications.blockedModalTitle')}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-2xl"
+            className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-2xl"
           >
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
-              <Bell className="h-6 w-6 fill-current" />
-            </div>
-
-            <h3 className="mt-4 text-base font-bold leading-snug text-stone-900">
-              {t('notifications.promptTitle', { name: appName })}
-            </h3>
-
-            <div className="mt-5 space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
+                  <ShieldAlert className="h-5 w-5" />
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold leading-snug text-stone-900">
+                  {t('notifications.blockedModalTitle')}
+                </h3>
+              </div>
               <button
                 type="button"
-                disabled={pushBusy}
-                onClick={onAllowPrompt}
-                className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-sky-100 px-4 py-2.5 text-xs font-extrabold tracking-wide text-stone-900 transition hover:bg-sky-200 active:scale-[0.98] disabled:opacity-60 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500"
+                onClick={onCloseBlockedModal}
+                aria-label={t('notifications.closeBtn')}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600 hover:bg-stone-200"
               >
-                {t('notifications.allowBtn')}
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-stone-600">
+              {t('notifications.blockedModalSubtitle')}
+            </p>
+
+            <ol className="mt-3 space-y-2 rounded-2xl border border-stone-200 bg-stone-50 p-3.5">
+              {blockedSteps.map((stepText, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 text-xs text-stone-800">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[10px] font-extrabold text-white">
+                    {idx + 1}
+                  </span>
+                  <span className="leading-snug">{stepText}</span>
+                </li>
+              ))}
+            </ol>
+
+            <p className="mt-2.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
+              {t('notifications.blockedIncognitoHint')}
+            </p>
+
+            {blockedModalFeedback && (
+              <p className="mt-2.5 rounded-xl bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700">
+                {blockedModalFeedback}
+              </p>
+            )}
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={onRecheckBlocked}
+                className="flex min-h-[42px] items-center justify-center rounded-xl bg-emerald-700 px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-800 active:scale-[0.98]"
+              >
+                {t('notifications.checkAgainBtn')}
               </button>
               <button
                 type="button"
-                disabled={pushBusy}
-                onClick={onDenyPrompt}
-                className="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-sky-100/80 px-4 py-2.5 text-xs font-extrabold tracking-wide text-stone-800 transition hover:bg-sky-200 active:scale-[0.98] disabled:opacity-60 dark:bg-white/10 dark:text-stone-100 dark:hover:bg-white/20"
+                onClick={onCloseBlockedModal}
+                className="flex min-h-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-100 px-3 py-2 text-xs font-bold text-stone-700 hover:bg-stone-200 active:scale-[0.98]"
               >
-                {t('notifications.dontAllowBtn')}
+                {t('notifications.closeBtn')}
               </button>
             </div>
           </div>
