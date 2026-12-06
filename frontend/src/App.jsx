@@ -124,6 +124,7 @@ export default function App() {
 
   const shopId = user?.id || null;
   const contextRef = useRef({ shopId: null, onSynced: null });
+  const pendingEntryPromptRef = useRef(false);
 
   const notifications = useMemo(
     () =>
@@ -213,6 +214,61 @@ export default function App() {
     );
   };
 
+  const activateNotifications = useCallback(
+    async (targetUserId, targetShopName, { openBlockedOnDeny = false } = {}) => {
+      const appTitle = targetShopName || t('app.name');
+      const welcomeMsg = t('notifications.pushEnabledSuccess');
+      try {
+        const res = await subscribeToWebPush(targetUserId, {
+          welcomeTitle: appTitle,
+          welcomeBody: welcomeMsg,
+        });
+        const finalPerm = res?.permission || getNotificationPermission();
+        setNotificationPermission(finalPerm);
+
+        if (finalPerm === 'granted') {
+          setAlertsEnabled(true);
+          try {
+            localStorage.setItem('gramin_alerts_enabled', 'true');
+          } catch {
+            // ignore storage errors
+          }
+          setBlockedModalOpen(false);
+          setBlockedModalFeedback('');
+          setPushFeedback(welcomeMsg);
+          showPopupToast(appTitle, welcomeMsg);
+        } else {
+          setAlertsEnabled(false);
+          if (openBlockedOnDeny) {
+            if (finalPerm === 'denied') {
+              setBlockedModalFeedback('');
+              setBlockedModalOpen(true);
+              setPushFeedback(t('notifications.permissionBlocked'));
+            } else {
+              setPushFeedback(t('notifications.permissionDismissed'));
+            }
+          }
+        }
+        return finalPerm;
+      } catch {
+        const fallbackPerm = getNotificationPermission();
+        setNotificationPermission(fallbackPerm);
+        setAlertsEnabled(false);
+        if (openBlockedOnDeny) {
+          if (fallbackPerm === 'denied') {
+            setBlockedModalFeedback('');
+            setBlockedModalOpen(true);
+            setPushFeedback(t('notifications.permissionBlocked'));
+          } else {
+            setPushFeedback(t('notifications.permissionDismissed'));
+          }
+        }
+        return fallbackPerm;
+      }
+    },
+    [t]
+  );
+
   const handleTurnOnClick = async () => {
     setPushFeedback('');
     const currentPerm = getNotificationPermission();
@@ -225,47 +281,10 @@ export default function App() {
     }
 
     setPushBusy(true);
-    const appTitle = bundle.shop?.shop_name || t('app.name');
-    const welcomeMsg = t('notifications.pushEnabledSuccess');
     try {
-      // Triggers native browser Allow/Block prompt directly inside click gesture
-      const res = await subscribeToWebPush(shopId, {
-        welcomeTitle: appTitle,
-        welcomeBody: welcomeMsg,
+      await activateNotifications(shopId, bundle.shop?.shop_name, {
+        openBlockedOnDeny: true,
       });
-      const finalPerm = res.permission || getNotificationPermission();
-      setNotificationPermission(finalPerm);
-      if (finalPerm === 'granted') {
-        setAlertsEnabled(true);
-        try {
-          localStorage.setItem('gramin_alerts_enabled', 'true');
-        } catch {
-          // ignore storage errors
-        }
-        setBlockedModalOpen(false);
-        setBlockedModalFeedback('');
-        setPushFeedback(welcomeMsg);
-        showPopupToast(appTitle, welcomeMsg);
-      } else if (finalPerm === 'denied') {
-        setAlertsEnabled(false);
-        setBlockedModalFeedback('');
-        setBlockedModalOpen(true);
-        setPushFeedback(t('notifications.permissionBlocked'));
-      } else {
-        setAlertsEnabled(false);
-        setPushFeedback(t('notifications.permissionDismissed'));
-      }
-    } catch {
-      const fallbackPerm = getNotificationPermission();
-      setNotificationPermission(fallbackPerm);
-      setAlertsEnabled(false);
-      if (fallbackPerm === 'denied') {
-        setBlockedModalFeedback('');
-        setBlockedModalOpen(true);
-        setPushFeedback(t('notifications.permissionBlocked'));
-      } else {
-        setPushFeedback(t('notifications.permissionDismissed'));
-      }
     } finally {
       setPushBusy(false);
     }
@@ -393,9 +412,12 @@ export default function App() {
 
     let authSub = null;
     if (isSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
         if (!mounted) return;
         const nextUser = session?.user || null;
+        if (event === 'SIGNED_IN' && nextUser) {
+          pendingEntryPromptRef.current = true;
+        }
         setUser(nextUser);
         if (nextUser) {
           await refreshAll(nextUser.id);
@@ -410,7 +432,38 @@ export default function App() {
     };
   }, [refreshAll]);
 
+  // Auto-trigger native notification Allow popup once right after Sign Up / Sign In entry
+  useEffect(() => {
+    if (booting || !user || !bundle.shop || !pendingEntryPromptRef.current) return;
+    pendingEntryPromptRef.current = false;
+
+    const sessionKey = `gramin_login_notif_prompted_${user.id}`;
+    try {
+      if (sessionStorage.getItem(sessionKey)) return;
+      sessionStorage.setItem(sessionKey, '1');
+    } catch {
+      // ignore sessionStorage errors
+    }
+
+    if (!isNotificationApiSupported()) return;
+    const perm = getNotificationPermission();
+    setNotificationPermission(perm);
+    if (perm !== 'default') return;
+
+    activateNotifications(user.id, bundle.shop?.shop_name, {
+      openBlockedOnDeny: false,
+    });
+  }, [booting, user, bundle.shop, activateNotifications]);
+
   const handleLogout = async () => {
+    if (shopId) {
+      try {
+        sessionStorage.removeItem(`gramin_login_notif_prompted_${shopId}`);
+      } catch {
+        // ignore sessionStorage errors
+      }
+    }
+    pendingEntryPromptRef.current = false;
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
