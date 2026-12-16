@@ -34,14 +34,14 @@ async def get_full_shop_bundle(user: AuthenticatedUser = Depends(get_current_use
                 "shop_id": f"eq.{user.id}",
                 "select": "*,bill_items(*)",
                 "order": "created_at.desc",
-                "limit": "300",
+                "limit": "2000",
             },
         ),
         supabase_rest(
             "GET",
             "khata_transactions",
             user.token,
-            params={"shop_id": f"eq.{user.id}", "order": "created_at.desc", "limit": "500"},
+            params={"shop_id": f"eq.{user.id}", "order": "created_at.desc", "limit": "2000"},
         ),
         supabase_rest(
             "GET", "suppliers", user.token, params={"shop_id": f"eq.{user.id}", "order": "name.asc"}
@@ -50,13 +50,13 @@ async def get_full_shop_bundle(user: AuthenticatedUser = Depends(get_current_use
             "GET",
             "supplier_transactions",
             user.token,
-            params={"shop_id": f"eq.{user.id}", "order": "created_at.desc", "limit": "500"},
+            params={"shop_id": f"eq.{user.id}", "order": "created_at.desc", "limit": "2000"},
         ),
         supabase_rest(
             "GET",
             "expenses",
             user.token,
-            params={"shop_id": f"eq.{user.id}", "order": "expense_date.desc", "limit": "300"},
+            params={"shop_id": f"eq.{user.id}", "order": "expense_date.desc", "limit": "2000"},
         ),
     )
 

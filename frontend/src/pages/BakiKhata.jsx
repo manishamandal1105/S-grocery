@@ -10,6 +10,8 @@ import {
   Phone,
   Clock,
   X,
+  Edit3,
+  Trash2,
 } from 'lucide-react';
 import {
   SearchInputWithVoice,
@@ -26,9 +28,9 @@ export default function BakiKhata({
   customers = [],
   khataTransactions = [],
   onSaveCustomer,
+  onDeleteCustomer,
   onAddKhataEntry,
-  initialAction,
-  onClearInitialAction,
+  onDeleteKhataEntry,
 }) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
@@ -36,31 +38,22 @@ export default function BakiKhata({
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const voice = useVoiceSearch({ onResult: setSearch });
 
-  // Add Customer Modal
+  // Add / Edit Customer Modal
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingCustomerId, setEditingCustomerId] = useState(null);
   const [custName, setCustName] = useState('');
   const [custPhone, setCustPhone] = useState('');
   const [custAddress, setCustAddress] = useState('');
   const [custInitBaki, setCustInitBaki] = useState('');
   const [custErrors, setCustErrors] = useState({ name: '', phone: '' });
+  const [savingCustomer, setSavingCustomer] = useState(false);
 
   // Diyechi / Peyechi Modal
   const [entryModal, setEntryModal] = useState(null); // { customerId, type: 'DIYECHI' | 'PEYECHI' }
-  const [quickBakiCustId, setQuickBakiCustId] = useState('');
   const [entryAmount, setEntryAmount] = useState('');
   const [entryNote, setEntryNote] = useState('');
-
-  useEffect(() => {
-    if (initialAction?.openNewEntry) {
-      if (customers.length === 0) {
-        setShowAddModal(true);
-      } else {
-        setQuickBakiCustId(customers[0].id);
-        setEntryModal({ customerId: customers[0].id, type: 'DIYECHI', allowSelectCustomer: true });
-      }
-      if (onClearInitialAction) onClearInitialAction();
-    }
-  }, [initialAction, customers, onClearInitialAction]);
+  const [entryError, setEntryError] = useState('');
+  const [savingEntry, setSavingEntry] = useState(false);
 
   const totalDue = useMemo(
     () => customers.reduce((sum, c) => sum + Number(c.current_baki || 0), 0),
@@ -99,8 +92,29 @@ export default function BakiKhata({
     [khataTransactions, selectedCustomerId]
   );
 
+  const openAddCustomer = () => {
+    setEditingCustomerId(null);
+    setCustName('');
+    setCustPhone('');
+    setCustAddress('');
+    setCustInitBaki('');
+    setCustErrors({ name: '', phone: '' });
+    setShowAddModal(true);
+  };
+
+  const openEditCustomer = (c) => {
+    setEditingCustomerId(c.id);
+    setCustName(c.name || '');
+    setCustPhone(c.phone || '');
+    setCustAddress(c.address || '');
+    setCustInitBaki('');
+    setCustErrors({ name: '', phone: '' });
+    setShowAddModal(true);
+  };
+
   const handleCreateCustomer = async (e) => {
     e.preventDefault();
+    if (savingCustomer) return;
     const nextErrors = {
       name: !custName.trim() ? t('khata.customerNameRequired') : '',
       phone: !isValidIndianMobile(custPhone) ? t('auth.invalidMobile') : '',
@@ -108,39 +122,153 @@ export default function BakiKhata({
     setCustErrors(nextErrors);
     if (nextErrors.name || nextErrors.phone) return;
 
-    const created = await onSaveCustomer({
-      name: custName.trim(),
-      phone: custPhone.trim(),
-      address: custAddress.trim(),
-      current_baki: Number(custInitBaki || 0),
-    });
-    setCustName('');
-    setCustPhone('');
-    setCustAddress('');
-    setCustInitBaki('');
-    setCustErrors({ name: '', phone: '' });
-    setShowAddModal(false);
-    if (created?.id) setSelectedCustomerId(created.id);
+    setSavingCustomer(true);
+    try {
+      const payload = {
+        name: custName.trim(),
+        phone: custPhone.trim(),
+        address: custAddress.trim(),
+      };
+      if (editingCustomerId) {
+        payload.id = editingCustomerId;
+      } else {
+        payload.current_baki = Number(custInitBaki || 0);
+      }
+      const saved = await onSaveCustomer(payload);
+      setEditingCustomerId(null);
+      setCustName('');
+      setCustPhone('');
+      setCustAddress('');
+      setCustInitBaki('');
+      setCustErrors({ name: '', phone: '' });
+      setShowAddModal(false);
+      if (saved?.id) setSelectedCustomerId(saved.id);
+    } finally {
+      setSavingCustomer(false);
+    }
   };
 
   const handleSaveEntry = async (e) => {
     e.preventDefault();
+    if (savingEntry) return;
     const amt = parseFloat(entryAmount);
-    const targetCustomerId = entryModal?.allowSelectCustomer
-      ? quickBakiCustId
-      : entryModal?.customerId;
-    if (!entryModal || !targetCustomerId || Number.isNaN(amt) || amt <= 0) return;
+    if (!entryModal || !entryModal.customerId || Number.isNaN(amt) || amt <= 0) {
+      setEntryError(t('khata.invalidAmount'));
+      return;
+    }
 
-    await onAddKhataEntry({
-      customerId: targetCustomerId,
-      type: entryModal.type,
-      amount: amt,
-      note: entryNote,
-    });
-    setEntryModal(null);
-    setEntryAmount('');
-    setEntryNote('');
+    setSavingEntry(true);
+    setEntryError('');
+    try {
+      await onAddKhataEntry({
+        customerId: entryModal.customerId,
+        type: entryModal.type,
+        amount: amt,
+        note: entryNote,
+      });
+      setEntryModal(null);
+      setEntryAmount('');
+      setEntryNote('');
+    } finally {
+      setSavingEntry(false);
+    }
   };
+
+  const addCustomerModalJsx = showAddModal && (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
+      <form
+        noValidate
+        onSubmit={handleCreateCustomer}
+        className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+          <h3 className="text-base font-bold text-stone-900">
+            {editingCustomerId ? t('khata.editCustomer') : t('khata.addCustomer')}
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              setCustErrors({ name: '', phone: '' });
+              setEditingCustomerId(null);
+              setShowAddModal(false);
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-4 space-y-3">
+          <div>
+            <input
+              required
+              type="text"
+              value={custName}
+              onChange={(e) => {
+                setCustName(e.target.value);
+                if (custErrors.name) setCustErrors((prev) => ({ ...prev, name: '' }));
+              }}
+              placeholder={t('khata.customerName')}
+              className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                custErrors.name ? 'border-red-400' : 'border-stone-300'
+              }`}
+            />
+            {custErrors.name && (
+              <p className="mt-1 text-[11px] font-semibold text-red-600">{custErrors.name}</p>
+            )}
+          </div>
+          <div>
+            <input
+              required
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={custPhone}
+              onChange={(e) => {
+                const clean = sanitizeIndianPhone(e.target.value);
+                setCustPhone(clean);
+                if (custErrors.phone && isValidIndianMobile(clean)) {
+                  setCustErrors((prev) => ({ ...prev, phone: '' }));
+                }
+              }}
+              placeholder={t('khata.customerPhone')}
+              className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                custErrors.phone ? 'border-red-400' : 'border-stone-300'
+              }`}
+            />
+            {custErrors.phone && (
+              <p className="mt-1 text-[11px] font-semibold text-red-600">{custErrors.phone}</p>
+            )}
+          </div>
+          <input
+            type="text"
+            value={custAddress}
+            onChange={(e) => setCustAddress(e.target.value)}
+            placeholder={t('khata.customerAddress')}
+            className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
+          />
+          {!editingCustomerId && (
+            <input
+              type="number"
+              min="0"
+              step="1"
+              inputMode="decimal"
+              value={custInitBaki}
+              onChange={(e) => setCustInitBaki(e.target.value)}
+              placeholder={t('khata.initialBaki')}
+              className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
+            />
+          )}
+        </div>
+        <button
+          type="submit"
+          disabled={savingCustomer}
+          className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white disabled:opacity-60"
+        >
+          {savingCustomer ? t('common.saving') : t('khata.saveCustomer')}
+        </button>
+      </form>
+    </div>
+  );
 
   // Customer Detail View
   if (selectedCustomer) {
@@ -176,22 +304,49 @@ export default function BakiKhata({
                 {selectedCustomer.address && <span>• {selectedCustomer.address}</span>}
               </p>
             </div>
-            <span
-              className={`rounded-2xl px-3 py-1.5 text-sm font-extrabold ${
-                Number(selectedCustomer.current_baki) > 0
-                  ? 'bg-red-100 text-red-700'
-                  : 'bg-emerald-100 text-emerald-700'
-              }`}
-            >
-              {formatINR(selectedCustomer.current_baki)}
-            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span
+                className={`rounded-2xl px-3 py-1.5 text-sm font-extrabold ${
+                  Number(selectedCustomer.current_baki) > 0
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {formatINR(selectedCustomer.current_baki)}
+              </span>
+              <button
+                type="button"
+                onClick={() => openEditCustomer(selectedCustomer)}
+                title={t('khata.editCustomer')}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-100 text-stone-700 hover:bg-stone-200"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+              </button>
+              {onDeleteCustomer && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!window.confirm(t('khata.confirmDeleteCustomer'))) return;
+                    await onDeleteCustomer(selectedCustomer.id);
+                    setSelectedCustomerId(null);
+                  }}
+                  title={t('khata.deleteCustomer')}
+                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* 2-Tap Diyechi & Peyechi */}
           <div className="mt-4 grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => setEntryModal({ customerId: selectedCustomer.id, type: 'DIYECHI' })}
+              onClick={() => {
+                setEntryError('');
+                setEntryModal({ customerId: selectedCustomer.id, type: 'DIYECHI' });
+              }}
               className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-red-600 px-3 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]"
             >
               <Plus className="h-5 w-5" />
@@ -199,7 +354,10 @@ export default function BakiKhata({
             </button>
             <button
               type="button"
-              onClick={() => setEntryModal({ customerId: selectedCustomer.id, type: 'PEYECHI' })}
+              onClick={() => {
+                setEntryError('');
+                setEntryModal({ customerId: selectedCustomer.id, type: 'PEYECHI' });
+              }}
               className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]"
             >
               <Minus className="h-5 w-5" />
@@ -265,13 +423,28 @@ export default function BakiKhata({
                         {new Date(tx.created_at).toLocaleString()}
                       </p>
                     </div>
-                    <p
-                      className={`text-base font-extrabold ${
-                        isDiyechi ? 'text-red-600' : 'text-emerald-700'
-                      }`}
-                    >
-                      {isDiyechi ? '+' : '-'} {formatINR(tx.amount)}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p
+                        className={`text-base font-extrabold ${
+                          isDiyechi ? 'text-red-600' : 'text-emerald-700'
+                        }`}
+                      >
+                        {isDiyechi ? '+' : '-'} {formatINR(tx.amount)}
+                      </p>
+                      {!tx.bill_id && onDeleteKhataEntry && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(t('khata.confirmDeleteEntry'))) return;
+                            await onDeleteKhataEntry(tx);
+                          }}
+                          title={t('common.delete')}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-stone-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -284,6 +457,7 @@ export default function BakiKhata({
         {entryModal && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
             <form
+              noValidate
               onSubmit={handleSaveEntry}
               className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
             >
@@ -293,7 +467,10 @@ export default function BakiKhata({
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setEntryModal(null)}
+                  onClick={() => {
+                    setEntryError('');
+                    setEntryModal(null);
+                  }}
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
                 >
                   <X className="h-4 w-4" />
@@ -312,9 +489,15 @@ export default function BakiKhata({
                     step="0.5"
                     inputMode="decimal"
                     value={entryAmount}
-                    onChange={(e) => setEntryAmount(e.target.value)}
+                    onChange={(e) => {
+                      setEntryAmount(e.target.value);
+                      if (entryError) setEntryError('');
+                    }}
                     className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold text-stone-900 focus:border-emerald-600 focus:outline-none"
                   />
+                  {entryError && (
+                    <p className="mt-1 text-[11px] font-semibold text-red-600">{entryError}</p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
@@ -331,15 +514,17 @@ export default function BakiKhata({
               </div>
               <button
                 type="submit"
-                className={`mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl text-base font-extrabold text-white ${
+                disabled={savingEntry}
+                className={`mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl text-base font-extrabold text-white disabled:opacity-60 ${
                   entryModal.type === 'DIYECHI' ? 'bg-red-600' : 'bg-emerald-700'
                 }`}
               >
-                {t('khata.saveEntry')}
+                {savingEntry ? t('common.saving') : t('khata.saveEntry')}
               </button>
             </form>
           </div>
         )}
+        {addCustomerModalJsx}
       </div>
     );
   }
@@ -355,7 +540,7 @@ export default function BakiKhata({
         </div>
         <button
           type="button"
-          onClick={() => setShowAddModal(true)}
+          onClick={openAddCustomer}
           className="flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-emerald-800 active:scale-95"
         >
           <UserPlus className="h-4 w-4" />
@@ -476,169 +661,7 @@ export default function BakiKhata({
         )}
       </div>
 
-      {/* Quick Write Baki Modal from Dashboard */}
-      {entryModal && entryModal.allowSelectCustomer && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
-          <form
-            onSubmit={handleSaveEntry}
-            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-              <h3 className="text-base font-extrabold text-stone-900">{t('khata.diyechi')}</h3>
-              <button
-                type="button"
-                onClick={() => setEntryModal(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">
-                  {t('billing.selectCustomer')}
-                </label>
-                <select
-                  value={quickBakiCustId}
-                  onChange={(e) => setQuickBakiCustId(e.target.value)}
-                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold"
-                >
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.phone})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">
-                  {t('khata.amount')}
-                </label>
-                <input
-                  required
-                  autoFocus
-                  type="number"
-                  min="1"
-                  step="0.5"
-                  inputMode="decimal"
-                  value={entryAmount}
-                  onChange={(e) => setEntryAmount(e.target.value)}
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold text-stone-900"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">
-                  {t('khata.note')}
-                </label>
-                <input
-                  type="text"
-                  value={entryNote}
-                  onChange={(e) => setEntryNote(e.target.value)}
-                  placeholder={t('khata.note')}
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-red-600 text-base font-extrabold text-white"
-            >
-              {t('khata.saveEntry')}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Add Customer Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
-          <form
-            noValidate
-            onSubmit={handleCreateCustomer}
-            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-              <h3 className="text-base font-bold text-stone-900">{t('khata.addCustomer')}</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setCustErrors({ name: '', phone: '' });
-                  setShowAddModal(false);
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-4 space-y-3">
-              <div>
-                <input
-                  required
-                  type="text"
-                  value={custName}
-                  onChange={(e) => {
-                    setCustName(e.target.value);
-                    if (custErrors.name) setCustErrors((prev) => ({ ...prev, name: '' }));
-                  }}
-                  placeholder={t('khata.customerName')}
-                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
-                    custErrors.name ? 'border-red-400' : 'border-stone-300'
-                  }`}
-                />
-                {custErrors.name && (
-                  <p className="mt-1 text-[11px] font-semibold text-red-600">{custErrors.name}</p>
-                )}
-              </div>
-              <div>
-                <input
-                  required
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  value={custPhone}
-                  onChange={(e) => {
-                    const clean = sanitizeIndianPhone(e.target.value);
-                    setCustPhone(clean);
-                    if (custErrors.phone && isValidIndianMobile(clean)) {
-                      setCustErrors((prev) => ({ ...prev, phone: '' }));
-                    }
-                  }}
-                  placeholder={t('khata.customerPhone')}
-                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
-                    custErrors.phone ? 'border-red-400' : 'border-stone-300'
-                  }`}
-                />
-                {custErrors.phone && (
-                  <p className="mt-1 text-[11px] font-semibold text-red-600">{custErrors.phone}</p>
-                )}
-              </div>
-              <input
-                type="text"
-                value={custAddress}
-                onChange={(e) => setCustAddress(e.target.value)}
-                placeholder={t('khata.customerAddress')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-              />
-              <input
-                type="number"
-                min="0"
-                step="1"
-                inputMode="decimal"
-                value={custInitBaki}
-                onChange={(e) => setCustInitBaki(e.target.value)}
-                placeholder={t('khata.initialBaki')}
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
-              />
-            </div>
-            <button
-              type="submit"
-              className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
-            >
-              {t('khata.saveCustomer')}
-            </button>
-          </form>
-        </div>
-      )}
+      {addCustomerModalJsx}
     </div>
   );
 }

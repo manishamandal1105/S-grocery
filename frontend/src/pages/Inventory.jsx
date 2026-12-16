@@ -72,7 +72,9 @@ export default function Inventory({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [searchingCatalog, setSearchingCatalog] = useState(false);
   const [catalogAutoFilled, setCatalogAutoFilled] = useState(false);
+  const [nameError, setNameError] = useState('');
   const [sellPriceError, setSellPriceError] = useState('');
+  const [savingProduct, setSavingProduct] = useState(false);
   const nameVoice = useVoiceSearch({
     onResult: (spoken) => {
       setForm((prev) => ({ ...prev, name: spoken }));
@@ -86,7 +88,9 @@ export default function Inventory({
   const [restockQty, setRestockQty] = useState('');
   const [restockBuyPrice, setRestockBuyPrice] = useState('');
   const [restockSellPrice, setRestockSellPrice] = useState('');
+  const [restockQtyError, setRestockQtyError] = useState('');
   const [restockSellError, setRestockSellError] = useState('');
+  const [savingRestock, setSavingRestock] = useState(false);
 
   const handleBarcodeLookup = async (code, forceOpenForm = false) => {
     const cleanCode = String(code || '').trim();
@@ -242,6 +246,7 @@ export default function Inventory({
     setForm(EMPTY_FORM);
     setBarcodeLookupStatus('');
     setUploadError('');
+    setNameError('');
     setSellPriceError('');
     setCatalogSuggestions([]);
     setShowSuggestions(false);
@@ -252,6 +257,7 @@ export default function Inventory({
   const openEdit = (p) => {
     setBarcodeLookupStatus('');
     setUploadError('');
+    setNameError('');
     setSellPriceError('');
     setCatalogSuggestions([]);
     setShowSuggestions(false);
@@ -293,22 +299,36 @@ export default function Inventory({
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
+    if (savingProduct) return;
+    if (!form.name.trim()) {
+      setNameError(t('inventory.productNameRequired'));
+      return;
+    }
     const sellNum = Number(form.selling_price);
     if (form.selling_price === '' || Number.isNaN(sellNum) || sellNum <= 0) {
       setSellPriceError(t('inventory.sellingPriceInvalid'));
       return;
     }
+    setNameError('');
     setSellPriceError('');
-    await onSaveProduct(form);
-    setShowForm(false);
-    setForm(EMPTY_FORM);
+    setSavingProduct(true);
+    try {
+      await onSaveProduct(form);
+      setShowForm(false);
+      setForm(EMPTY_FORM);
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
   const handleRestockSubmit = async (e) => {
     e.preventDefault();
+    if (savingRestock) return;
     const qty = parseFloat(restockQty);
-    if (!restockItem || Number.isNaN(qty) || qty <= 0) return;
+    if (!restockItem || Number.isNaN(qty) || qty <= 0) {
+      setRestockQtyError(t('inventory.invalidRestockQty'));
+      return;
+    }
 
     if (
       restockSellPrice !== '' &&
@@ -318,12 +338,18 @@ export default function Inventory({
       return;
     }
 
+    setRestockQtyError('');
     setRestockSellError('');
-    await onRestockProduct(restockItem, qty, restockBuyPrice, restockSellPrice);
-    setRestockItem(null);
-    setRestockQty('');
-    setRestockBuyPrice('');
-    setRestockSellPrice('');
+    setSavingRestock(true);
+    try {
+      await onRestockProduct(restockItem, qty, restockBuyPrice, restockSellPrice);
+      setRestockItem(null);
+      setRestockQty('');
+      setRestockBuyPrice('');
+      setRestockSellPrice('');
+    } finally {
+      setSavingRestock(false);
+    }
   };
 
   const handleDelete = async (p) => {
@@ -472,6 +498,7 @@ export default function Inventory({
                       setRestockQty('');
                       setRestockBuyPrice(String(p.buying_price ?? ''));
                       setRestockSellPrice(String(p.selling_price ?? ''));
+                      setRestockQtyError('');
                       setRestockSellError('');
                     }}
                     className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 active:scale-95"
@@ -508,6 +535,7 @@ export default function Inventory({
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
           <form
+            noValidate
             onSubmit={handleSave}
             className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
           >
@@ -594,11 +622,14 @@ export default function Inventory({
                     onChange={(e) => {
                       const val = e.target.value;
                       setForm({ ...form, name: val });
+                      if (nameError && val.trim()) setNameError('');
                       setCatalogAutoFilled(false);
                       setShowSuggestions(val.trim().length >= 2);
                     }}
                     placeholder={t('inventory.productPlaceholder')}
-                    className="w-full rounded-xl border border-stone-300 py-2.5 pl-3.5 pr-11 text-sm font-medium"
+                    className={`w-full rounded-xl border py-2.5 pl-3.5 pr-11 text-sm font-medium ${
+                      nameError ? 'border-red-400' : 'border-stone-300'
+                    }`}
                   />
                   <button
                     type="button"
@@ -619,6 +650,9 @@ export default function Inventory({
                   </button>
                 </div>
 
+                {nameError && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">{nameError}</p>
+                )}
                 {nameVoice.isListening && (
                   <p className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
                     <Mic className="h-3.5 w-3.5 animate-pulse text-red-500" />
@@ -810,7 +844,7 @@ export default function Inventory({
                     required
                     type="number"
                     step="0.001"
-                    min="0"
+                    min={form.id ? undefined : '0'}
                     inputMode="decimal"
                     value={form.stock_qty}
                     onChange={(e) => setForm({ ...form, stock_qty: e.target.value })}
@@ -907,10 +941,10 @@ export default function Inventory({
 
             <button
               type="submit"
-              disabled={uploadingImg}
+              disabled={uploadingImg || savingProduct}
               className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white disabled:opacity-60"
             >
-              {t('inventory.saveProduct')}
+              {savingProduct ? t('common.saving') : t('inventory.saveProduct')}
             </button>
           </form>
         </div>
@@ -920,6 +954,7 @@ export default function Inventory({
       {restockItem && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
           <form
+            noValidate
             onSubmit={handleRestockSubmit}
             className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
           >
@@ -952,9 +987,15 @@ export default function Inventory({
                   min="0.001"
                   inputMode="decimal"
                   value={restockQty}
-                  onChange={(e) => setRestockQty(e.target.value)}
+                  onChange={(e) => {
+                    setRestockQty(e.target.value);
+                    if (restockQtyError) setRestockQtyError('');
+                  }}
                   className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold"
                 />
+                {restockQtyError && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">{restockQtyError}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1025,9 +1066,10 @@ export default function Inventory({
 
             <button
               type="submit"
-              className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
+              disabled={savingRestock}
+              className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white disabled:opacity-60"
             >
-              {t('inventory.restock')}
+              {savingRestock ? t('common.saving') : t('inventory.restock')}
             </button>
           </form>
         </div>

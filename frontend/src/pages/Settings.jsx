@@ -19,6 +19,7 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
   const [imageUrl, setImageUrl] = useState(shop?.image_url || '');
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({
     shopName: '',
@@ -75,16 +76,21 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
       return;
     }
 
-    await onSaveShop({
-      shop_name: shopName.trim(),
-      owner_name: ownerName.trim(),
-      phone: phone.trim(),
-      upi_id: upiId.trim(),
-      image_url: imageUrl || null,
-      language: 'en',
-    });
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2500);
+    setSaving(true);
+    try {
+      await onSaveShop({
+        shop_name: shopName.trim(),
+        owner_name: ownerName.trim(),
+        phone: phone.trim(),
+        upi_id: upiId.trim(),
+        image_url: imageUrl || null,
+        language: i18n.language || 'en',
+      });
+      setSavedToast(true);
+      setTimeout(() => setSavedToast(false), 2500);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -350,10 +356,10 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
 
           <button
             type="submit"
-            disabled={uploadingImg}
+            disabled={uploadingImg || saving}
             className="flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60"
           >
-            {t('reports.saveSettings')}
+            {saving ? t('common.saving') : t('reports.saveSettings')}
           </button>
         </form>
 

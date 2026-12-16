@@ -14,18 +14,23 @@ export function formatQty(qty, unit = '') {
 
 export function daysUntil(dateStr) {
   if (!dateStr) return null;
-  const target = new Date(dateStr);
+  const raw = String(dateStr).trim();
+  const target = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : new Date(raw);
+  if (Number.isNaN(target.getTime())) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   target.setHours(0, 0, 0, 0);
-  return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
 }
 
 export function daysSince(dateStr) {
   if (!dateStr) return 0;
   const target = new Date(dateStr);
+  if (Number.isNaN(target.getTime())) return 0;
   const now = new Date();
-  return Math.floor((now - target) / (1000 * 60 * 60 * 24));
+  now.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((now - target) / (1000 * 60 * 60 * 24)));
 }
 
 export function isToday(dateStr) {

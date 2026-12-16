@@ -189,7 +189,7 @@ async def _save_master_product_safe(
                 token,
                 params={"on_conflict": "barcode"},
                 json_body=payload,
-                prefer="resolution=merge-duplicates,return=minimal",
+                prefer="resolution=ignore-duplicates,return=minimal",
             )
             return
 
@@ -212,13 +212,16 @@ async def _save_master_product_safe(
 
 
 async def _search_master_catalog_db(token: str, q: str) -> list[dict[str, Any]]:
+    safe_q = "".join(ch for ch in q if ch not in "*,()%\\")
+    if len(safe_q.strip()) < 2:
+        return []
     try:
         rows = await supabase_rest(
             "GET",
             "master_products",
             token,
             params={
-                "name": f"ilike.*{q}*",
+                "name": f"ilike.*{safe_q.strip()}*",
                 "select": "name,barcode,brand,unit,image_url",
                 "order": "name.asc",
                 "limit": "12",
@@ -448,10 +451,11 @@ async def upsert_product(
             return rows[0] if rows else payload
         except HTTPException as exc:
             err_msg = str(exc.detail)
-            if "barcode" in err_msg and "barcode" in payload:
+            is_missing_col = "does not exist" in err_msg or "Could not find the" in err_msg
+            if is_missing_col and "barcode" in err_msg and "barcode" in payload:
                 payload.pop("barcode", None)
                 continue
-            if "image_url" in err_msg and "image_url" in payload:
+            if is_missing_col and "image_url" in err_msg and "image_url" in payload:
                 payload.pop("image_url", None)
                 continue
             raise

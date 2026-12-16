@@ -31,12 +31,17 @@ export async function apiRequest(method, path, body = null) {
   if (!res.ok) {
     let msg = `API error (${res.status})`;
     try {
-      const err = await res.json();
-      msg = err.detail || err.message || msg;
+      const errJson = await res.json();
+      msg = errJson.detail || errJson.message || msg;
+      if (Array.isArray(msg)) {
+        msg = msg.map((m) => m.msg || JSON.stringify(m)).join(', ');
+      }
     } catch {
       // ignore non-json error
     }
-    throw new Error(msg);
+    const apiErr = new Error(msg);
+    apiErr.status = res.status;
+    throw apiErr;
   }
 
   if (res.status === 204) return null;

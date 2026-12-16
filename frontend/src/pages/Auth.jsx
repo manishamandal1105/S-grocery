@@ -127,7 +127,7 @@ export default function Auth({
         owner_name: ownerName.trim(),
         phone: inferredPhone,
         upi_id: upiId.trim(),
-        language: 'en',
+        language: i18n.language || 'en',
       });
     } catch (err) {
       setError(err.message || 'Could not save shop profile');
@@ -146,7 +146,7 @@ export default function Auth({
           owner_name: inferredPhone || t('auth.defaultOwner'),
           phone: inferredPhone,
           upi_id: '',
-          language: 'en',
+          language: i18n.language || 'en',
         });
       } catch (err) {
         setError(err.message || 'Could not open shop');
@@ -406,8 +406,10 @@ export default function Auth({
               <div className="relative">
                 <Phone className="absolute left-3.5 top-3.5 h-4 w-4 text-stone-400" />
                 <input
-                  type="tel"
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   required
                   value={identifier}
                   onChange={(e) => {

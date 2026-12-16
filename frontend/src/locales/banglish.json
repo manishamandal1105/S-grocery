@@ -156,7 +156,10 @@
     "voiceOn": "Voice On",
     "voiceOff": "Voice Off",
     "speakAgain": "Abar Bolun",
-    "speakingNow": "Bolche..."
+    "speakingNow": "Bolche...",
+    "showingLimitedItems": "{{total}}tar moddhe {{shown}}ta jinis dekhacche. Search korun ba Sob Dekhun.",
+    "showAllItems": "Sob Dekhun ({{total}})",
+    "outOfStockAddedWarning": "Out-of-stock jinis ({{name}}) add hoyeche — stock minus hobe."
   },
   "khata": {
     "title": "Digital Baki Khata",
@@ -185,7 +188,12 @@
     "saveEntry": "Khatay Likhun",
     "back": "Phire Jan",
     "voiceListening": "Shunchi... kreta-r naam ba phone bolun",
-    "customerNameRequired": "Doya kore kreta-r naam likhun."
+    "customerNameRequired": "Doya kore kreta-r naam likhun.",
+    "editCustomer": "Kreta Edit Korun",
+    "deleteCustomer": "Kreta Muchun",
+    "confirmDeleteCustomer": "Ei kreta ar tar sob khata hisab muche felben?",
+    "confirmDeleteEntry": "Ei entry-ta muche balance ager moto korben?",
+    "invalidAmount": "Doya kore ₹0-er beshi sothik taka likhun."
   },
   "inventory": {
     "title": "Stock & Jinispotro",
@@ -236,7 +244,9 @@
     "catalogOnlineTag": "Online DB",
     "catalogCustomHint": "List-e na thakle nijer moto naam likhe save korun.",
     "sellingPriceInvalid": "Becha daam ₹0-er beshi hote hobe.",
-    "lossWarning": "Becha daam kena daam-er cheye kom — ete loksan hobe."
+    "lossWarning": "Becha daam kena daam-er cheye kom — ete loksan hobe.",
+    "productNameRequired": "Doya kore jinis-er naam likhun.",
+    "invalidRestockQty": "Notun stock-er poriman 0-er beshi hote hobe."
   },
   "mahajan": {
     "tabMahajan": "Mahajan Khata",
@@ -260,7 +270,13 @@
     "expenseTitle": "Khorocher Biboron (Current Bill, Van Bhara, Cha)",
     "expenseAmount": "Taka (₹)",
     "noExpenses": "Kono khoroch lekha hoyni.",
-    "totalExpenses": "Mot Khoroch"
+    "totalExpenses": "Mot Khoroch",
+    "editSupplier": "Mahajan Edit Korun",
+    "confirmDeleteSupplier": "Ei mahajan ar tar sob lenden muche felben?",
+    "confirmDeleteTx": "Ei lenden muche baki hisab ager moto korben?",
+    "editExpense": "Khoroch Edit Korun",
+    "confirmDeleteExpense": "Ei khoroch-ta muche felben?",
+    "invalidExpense": "Khoroch-er biboron ar ₹0-er beshi sothik taka likhun."
   },
   "reports": {
     "title": "Lav-Loksan",
@@ -314,11 +330,17 @@
     "overdueBakiBody": "{{amount}} baki ({{days}} din par hoyeche).",
     "pendingSyncTitle": "Offline Sync Baki",
     "pendingSyncBody": "{{count}}ti record cloud-e sync howar opekkhay.",
+    "failedSyncTitle": "Sync-e Somosya Hoyeche",
+    "failedSyncBody": "{{count}}ti offline record sync hoyni. Abar try korte tap korun.",
+    "retryFailedSync": "Abar Sync Korun",
     "allClearTitle": "Sob thikthak ache!",
     "allClearSubtitle": "Ekhon kono low stock, expiry ba overdue baki alert nei."
   },
   "common": {
     "save": "Save Korun",
+    "saving": "Save hocche...",
+    "edit": "Edit",
+    "delete": "Muchun",
     "cancel": "Batil",
     "uploadPhoto": "Chhobi Din",
     "changePhoto": "Chhobi Bodlan",

@@ -84,26 +84,26 @@ export async function syncFromCloud(shopId) {
         .select('*, bill_items(*)')
         .eq('shop_id', shopId)
         .order('created_at', { ascending: false })
-        .limit(300),
+        .limit(2000),
       supabase
         .from('khata_transactions')
         .select('*')
         .eq('shop_id', shopId)
         .order('created_at', { ascending: false })
-        .limit(500),
+        .limit(2000),
       supabase.from('suppliers').select('*').eq('shop_id', shopId).order('name'),
       supabase
         .from('supplier_transactions')
         .select('*')
         .eq('shop_id', shopId)
         .order('created_at', { ascending: false })
-        .limit(500),
+        .limit(2000),
       supabase
         .from('expenses')
         .select('*')
         .eq('shop_id', shopId)
         .order('expense_date', { ascending: false })
-        .limit(300),
+        .limit(2000),
     ]);
 
     shopData = shopRes.data;
@@ -240,6 +240,9 @@ export async function loadShopBundle(shopId) {
 
 export async function saveShopProfile(shopId, profile) {
   const existing = await db.shops.get(shopId);
+  const lang = ['en', 'bn', 'banglish'].includes(profile.language)
+    ? profile.language
+    : existing?.language || 'en';
   const record = {
     id: shopId,
     shop_name: profile.shop_name.trim(),
@@ -247,7 +250,7 @@ export async function saveShopProfile(shopId, profile) {
     phone: profile.phone?.trim() || '',
     upi_id: profile.upi_id?.trim() || '',
     image_url: profile.image_url !== undefined ? profile.image_url : existing?.image_url || null,
-    language: 'en',
+    language: lang,
     created_at: existing?.created_at || new Date().toISOString(),
   };
   await db.shops.put(record);
@@ -322,22 +325,56 @@ export async function deleteProduct(shopId, productId) {
 }
 
 export async function saveCustomer(shopId, data) {
-  const id = data.id || uuid();
-  const initialBaki = Number(data.current_baki || 0);
-  const record = {
+  const isEdit = Boolean(data.id);
+  if (isEdit) {
+    const existing = await db.customers.get(data.id);
+    const updated = {
+      ...(existing || {}),
+      id: data.id,
+      shop_id: shopId,
+      name: data.name.trim(),
+      phone: data.phone.trim(),
+      address: data.address?.trim() || '',
+      current_baki: Number(existing?.current_baki ?? data.current_baki ?? 0),
+      last_baki_date: existing?.last_baki_date ?? data.last_baki_date ?? null,
+      created_at: existing?.created_at || data.created_at || new Date().toISOString(),
+    };
+    await db.customers.put(updated);
+    await runOrQueue(
+      'UPDATE_CUSTOMER',
+      { id: updated.id, name: updated.name, phone: updated.phone, address: updated.address },
+      shopId
+    );
+    return updated;
+  }
+
+  const id = uuid();
+  const initialBaki = Number(Number(data.current_baki || 0).toFixed(2));
+  const now = new Date().toISOString();
+  const localRecord = {
     id,
     shop_id: shopId,
     name: data.name.trim(),
     phone: data.phone.trim(),
     address: data.address?.trim() || '',
     current_baki: initialBaki,
-    last_baki_date: initialBaki > 0 ? new Date().toISOString() : data.last_baki_date || null,
-    created_at: data.created_at || new Date().toISOString(),
+    last_baki_date: initialBaki > 0 ? now : null,
+    created_at: now,
   };
-  await db.customers.put(record);
-  await runOrQueue('UPSERT_CUSTOMER', record, shopId);
+  await db.customers.put(localRecord);
 
-  if (!data.id && initialBaki > 0) {
+  // Sync customer with 0 balance first, then record opening baki via atomic khata entry so ledger stays synced
+  await runOrQueue(
+    'UPSERT_CUSTOMER',
+    {
+      ...localRecord,
+      current_baki: 0,
+      last_baki_date: null,
+    },
+    shopId
+  );
+
+  if (initialBaki > 0) {
     const tx = {
       id: uuid(),
       shop_id: shopId,
@@ -346,11 +383,38 @@ export async function saveCustomer(shopId, data) {
       type: 'DIYECHI',
       amount: initialBaki,
       note: 'Opening Baki',
-      created_at: new Date().toISOString(),
+      created_at: now,
     };
     await db.khata_transactions.put(tx);
+    await runOrQueue(
+      'ADD_KHATA_ENTRY',
+      { customer_id: id, type: 'DIYECHI', amount: initialBaki, note: 'Opening Baki' },
+      shopId
+    );
   }
-  return record;
+  return localRecord;
+}
+
+export async function deleteCustomer(shopId, customerId) {
+  await db.khata_transactions.where('customer_id').equals(customerId).delete();
+  await db.customers.delete(customerId);
+  await runOrQueue('DELETE_CUSTOMER', { id: customerId }, shopId);
+}
+
+export async function deleteKhataEntry(shopId, tx) {
+  if (!tx?.id) return;
+  const cust = await db.customers.get(tx.customer_id);
+  if (cust) {
+    const curr = Number(cust.current_baki || 0);
+    const amt = Number(tx.amount || 0);
+    const nextBaki =
+      tx.type === 'DIYECHI'
+        ? Math.max(0, Number((curr - amt).toFixed(2)))
+        : Number((curr + amt).toFixed(2));
+    await db.customers.put({ ...cust, current_baki: nextBaki });
+  }
+  await db.khata_transactions.delete(tx.id);
+  await runOrQueue('DELETE_KHATA_ENTRY', { id: tx.id }, shopId);
 }
 
 export async function createBillAtomic({
@@ -392,7 +456,7 @@ export async function createBillAtomic({
     if (prod) {
       await db.products.put({
         ...prod,
-        stock_qty: Math.max(0, Number((Number(prod.stock_qty) - qty).toFixed(3))),
+        stock_qty: Number((Number(prod.stock_qty) - qty).toFixed(3)),
         updated_at: now,
       });
     }
@@ -438,6 +502,7 @@ export async function createBillAtomic({
   }
 
   const rpcPayload = {
+    id: billId,
     customer_id: customerId || null,
     cash_paid: bill.cash_paid,
     upi_paid: bill.upi_paid,
@@ -493,7 +558,19 @@ export async function cancelBillAtomic(shopId, bill, items = []) {
   await db.bill_items.where('bill_id').equals(bill.id).delete();
   await db.bills.delete(bill.id);
 
-  // 4. Sync cancellation to FastAPI / Supabase
+  // 4. If the offline CREATE_BILL hasn't synced yet, drop it directly from queue instead of create+cancel
+  const pendingCreate = await db.sync_queue
+    .where('status')
+    .equals('pending')
+    .filter((q) => q.action === 'CREATE_BILL' && q.payload?.id === bill.id)
+    .first();
+
+  if (pendingCreate) {
+    await db.sync_queue.delete(pendingCreate.local_id);
+    return;
+  }
+
+  // 5. Sync cancellation to FastAPI / Supabase
   await runOrQueue('CANCEL_BILL', { id: bill.id }, shopId);
 }
 
@@ -534,8 +611,29 @@ export async function addKhataEntry({ shopId, customerId, type, amount, note }) 
 }
 
 export async function saveSupplier(shopId, data) {
+  const isEdit = Boolean(data.id);
+  if (isEdit) {
+    const existing = await db.suppliers.get(data.id);
+    const updated = {
+      ...(existing || {}),
+      id: data.id,
+      shop_id: shopId,
+      name: data.name.trim(),
+      phone: data.phone?.trim() || '',
+      pending_payable: Number(existing?.pending_payable ?? data.pending_payable ?? 0),
+      created_at: existing?.created_at || data.created_at || new Date().toISOString(),
+    };
+    await db.suppliers.put(updated);
+    await runOrQueue(
+      'UPDATE_SUPPLIER',
+      { id: updated.id, name: updated.name, phone: updated.phone },
+      shopId
+    );
+    return updated;
+  }
+
   const record = {
-    id: data.id || uuid(),
+    id: uuid(),
     shop_id: shopId,
     name: data.name.trim(),
     phone: data.phone?.trim() || '',
@@ -545,6 +643,12 @@ export async function saveSupplier(shopId, data) {
   await db.suppliers.put(record);
   await runOrQueue('UPSERT_SUPPLIER', record, shopId);
   return record;
+}
+
+export async function deleteSupplier(shopId, supplierId) {
+  await db.supplier_transactions.where('supplier_id').equals(supplierId).delete();
+  await db.suppliers.delete(supplierId);
+  await runOrQueue('DELETE_SUPPLIER', { id: supplierId }, shopId);
 }
 
 export async function addSupplierEntry({ shopId, supplierId, type, amount, note }) {
@@ -581,18 +685,39 @@ export async function addSupplierEntry({ shopId, supplierId, type, amount, note 
   );
 }
 
-export async function addExpense({ shopId, title, amount, expenseDate }) {
+export async function deleteSupplierEntry(shopId, tx) {
+  if (!tx?.id) return;
+  const supp = await db.suppliers.get(tx.supplier_id);
+  if (supp) {
+    const curr = Number(supp.pending_payable || 0);
+    const amt = Number(tx.amount || 0);
+    const nextPayable =
+      tx.type === 'PURCHASE'
+        ? Math.max(0, Number((curr - amt).toFixed(2)))
+        : Number((curr + amt).toFixed(2));
+    await db.suppliers.put({ ...supp, pending_payable: nextPayable });
+  }
+  await db.supplier_transactions.delete(tx.id);
+  await runOrQueue('DELETE_SUPPLIER_ENTRY', { id: tx.id }, shopId);
+}
+
+export async function addExpense({ shopId, id, title, amount, expenseDate, createdAt }) {
   const record = {
-    id: uuid(),
+    id: id || uuid(),
     shop_id: shopId,
     title: title.trim(),
     amount: Number(amount),
     expense_date: expenseDate || todayISO(),
-    created_at: new Date().toISOString(),
+    created_at: createdAt || new Date().toISOString(),
   };
   await db.expenses.put(record);
   await runOrQueue('ADD_EXPENSE', record, shopId);
   return record;
+}
+
+export async function deleteExpense(shopId, expenseId) {
+  await db.expenses.delete(expenseId);
+  await runOrQueue('DELETE_EXPENSE', { id: expenseId }, shopId);
 }
 
 function normalizeMasterKey(name) {
@@ -634,7 +759,7 @@ async function saveMasterProductCache({ name, barcode, brand, unit, image_url })
           image_url: entry.image_url,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: 'barcode' }
+        { onConflict: 'barcode', ignoreDuplicates: true }
       );
     } else {
       const { data: existing } = await supabase

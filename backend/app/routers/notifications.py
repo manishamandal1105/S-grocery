@@ -129,14 +129,24 @@ async def subscribe_push(
         "user_agent": (body.user_agent or "")[:240] or None,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    rows = await supabase_rest(
-        "POST",
-        "push_subscriptions",
-        user.token,
-        params={"on_conflict": "endpoint"},
-        json_body=payload,
-        prefer="resolution=merge-duplicates,return=representation",
-    )
+    try:
+        rows = await supabase_rest(
+            "POST",
+            "push_subscriptions",
+            user.token,
+            params={"on_conflict": "shop_id,endpoint"},
+            json_body=payload,
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+    except HTTPException:
+        rows = await supabase_rest(
+            "POST",
+            "push_subscriptions",
+            user.token,
+            params={"on_conflict": "endpoint"},
+            json_body=payload,
+            prefer="resolution=merge-duplicates,return=representation",
+        )
     return {"subscribed": True, "record": rows[0] if rows else payload}
 
 
@@ -202,7 +212,7 @@ async def check_and_push_alerts(
 
     low_count = 0
     exp_count = 0
-    today = date.today()
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     for p in products or []:
         qty = float(p.get("stock_qty") or 0)
         min_alert = float(p.get("min_stock_alert") if p.get("min_stock_alert") is not None else 5)

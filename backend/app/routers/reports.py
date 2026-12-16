@@ -1,10 +1,11 @@
 import asyncio
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from fastapi import APIRouter, Depends, Query
 from ..auth import AuthenticatedUser, get_current_user
 from ..supabase_client import supabase_rest
 
 router = APIRouter(prefix="/api/reports", tags=["Reports"])
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 @router.get("/summary")
@@ -12,18 +13,39 @@ async def get_profit_loss_summary(
     period: str = Query(default="month", pattern="^(today|week|month)$"),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
+    now_ist = datetime.now(IST)
+    today_dt = now_ist.date()
+    if period == "today":
+        cutoff_date = today_dt
+    elif period == "week":
+        cutoff_date = today_dt - timedelta(days=6)
+    else:
+        cutoff_date = today_dt.replace(day=1)
+
+    cutoff_ist_iso = datetime.combine(cutoff_date, time.min, tzinfo=IST).isoformat()
+
     bills, expenses, products, customers = await asyncio.gather(
         supabase_rest(
             "GET",
             "bills",
             user.token,
-            params={"shop_id": f"eq.{user.id}", "order": "created_at.desc", "limit": "500"},
+            params={
+                "shop_id": f"eq.{user.id}",
+                "created_at": f"gte.{cutoff_ist_iso}",
+                "order": "created_at.desc",
+                "limit": "5000",
+            },
         ),
         supabase_rest(
             "GET",
             "expenses",
             user.token,
-            params={"shop_id": f"eq.{user.id}", "order": "expense_date.desc", "limit": "500"},
+            params={
+                "shop_id": f"eq.{user.id}",
+                "expense_date": f"gte.{cutoff_date.isoformat()}",
+                "order": "expense_date.desc",
+                "limit": "5000",
+            },
         ),
         supabase_rest(
             "GET",
@@ -39,18 +61,13 @@ async def get_profit_loss_summary(
         ),
     )
 
-    today_dt = date.today()
-    if period == "today":
-        cutoff_date = today_dt
-    elif period == "week":
-        cutoff_date = today_dt - timedelta(days=6)
-    else:
-        cutoff_date = today_dt.replace(day=1)
-
     filtered_bills = [
         b
         for b in bills
-        if datetime.fromisoformat(b["created_at"].replace("Z", "+00:00")).date() >= cutoff_date
+        if datetime.fromisoformat(b["created_at"].replace("Z", "+00:00"))
+        .astimezone(IST)
+        .date()
+        >= cutoff_date
     ]
     filtered_expenses = [
         e for e in expenses if date.fromisoformat(e["expense_date"]) >= cutoff_date
@@ -67,7 +84,8 @@ async def get_profit_loss_summary(
     low_stock_count = sum(
         1
         for p in products
-        if float(p.get("stock_qty") or 0) <= float(p.get("min_stock_alert") or 5)
+        if float(p.get("stock_qty") or 0)
+        <= float(p.get("min_stock_alert") if p.get("min_stock_alert") is not None else 5)
     )
     expiry_cutoff = today_dt + timedelta(days=15)
     expiring_soon_count = sum(

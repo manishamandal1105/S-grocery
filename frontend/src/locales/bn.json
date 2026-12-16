@@ -156,7 +156,10 @@
     "voiceOn": "ভয়েস চালু",
     "voiceOff": "ভয়েস বন্ধ",
     "speakAgain": "আবার বলুন",
-    "speakingNow": "বলছে..."
+    "speakingNow": "বলছে...",
+    "showingLimitedItems": "{{total}}টির মধ্যে {{shown}}টি জিনিস দেখাচ্ছে। খুঁজুন বা সব দেখুন।",
+    "showAllItems": "সব দেখুন ({{total}})",
+    "outOfStockAddedWarning": "স্টক শূন্য থাকা জিনিস ({{name}}) যোগ হয়েছে — স্টক মাইনাস হবে।"
   },
   "khata": {
     "title": "ডিজিটাল বাকি খাতা",
@@ -185,7 +188,12 @@
     "saveEntry": "খাতায় লিখুন",
     "back": "ফিরে যান",
     "voiceListening": "শুনছি... ক্রেতার নাম বা ফোন নম্বর বলুন",
-    "customerNameRequired": "দয়া করে ক্রেতার নাম লিখুন।"
+    "customerNameRequired": "দয়া করে ক্রেতার নাম লিখুন।",
+    "editCustomer": "ক্রেতার তথ্য বদলান",
+    "deleteCustomer": "ক্রেতা মুছুন",
+    "confirmDeleteCustomer": "এই ক্রেতা ও তার সব খাতার হিসাব মুছে ফেলবেন?",
+    "confirmDeleteEntry": "এই এন্ট্রিটি মুছে ব্যালেন্স আগের মতো করবেন?",
+    "invalidAmount": "দয়া করে ₹0-এর বেশি সঠিক টাকা লিখুন।"
   },
   "inventory": {
     "title": "স্টক ও জিনিসপত্র",
@@ -236,7 +244,9 @@
     "catalogOnlineTag": "অনলাইন ডাটাবেস",
     "catalogCustomHint": "তালিকায় না থাকলে নিজের মতো নাম লিখে সেভ করুন।",
     "sellingPriceInvalid": "বেচা দাম ₹0-এর বেশি হতে হবে।",
-    "lossWarning": "বেচা দাম কেনা দামের চেয়ে কম — এতে লোকসান হবে।"
+    "lossWarning": "বেচা দাম কেনা দামের চেয়ে কম — এতে লোকসান হবে।",
+    "productNameRequired": "দয়া করে জিনিসের নাম লিখুন।",
+    "invalidRestockQty": "নতুন স্টকের পরিমাণ ০-এর বেশি হতে হবে।"
   },
   "mahajan": {
     "tabMahajan": "মহাজন খাতা",
@@ -260,7 +270,13 @@
     "expenseTitle": "খরচের বিবরণ (কারেন্ট বিল, ভ্যান ভাড়া, চা)",
     "expenseAmount": "টাকা (₹)",
     "noExpenses": "কোনো খরচ লেখা হয়নি।",
-    "totalExpenses": "মোট খরচ"
+    "totalExpenses": "মোট খরচ",
+    "editSupplier": "মহাজনের তথ্য বদলান",
+    "confirmDeleteSupplier": "এই মহাজন ও তার সব লেনদেন মুছে ফেলবেন?",
+    "confirmDeleteTx": "এই লেনদেন মুছে বাকি হিসাব আগের মতো করবেন?",
+    "editExpense": "খরচ বদলান",
+    "confirmDeleteExpense": "এই খরচটি মুছে ফেলবেন?",
+    "invalidExpense": "খরচের বিবরণ ও ₹0-এর বেশি সঠিক টাকা লিখুন।"
   },
   "reports": {
     "title": "লাভ-লোকসান",
@@ -314,11 +330,17 @@
     "overdueBakiBody": "{{amount}} বাকি ({{days}} দিন পার হয়েছে)।",
     "pendingSyncTitle": "অফলাইন ডেটা সিঙ্ক বাকি",
     "pendingSyncBody": "{{count}}টি তথ্য ক্লাউডে সিঙ্ক হওয়ার অপেক্ষায় আছে।",
+    "failedSyncTitle": "সিঙ্ক সমস্যা হয়েছে",
+    "failedSyncBody": "{{count}}টি অফলাইন তথ্য সিঙ্ক হতে পারেনি। আবার চেষ্টা করতে ট্যাপ করুন।",
+    "retryFailedSync": "আবার সিঙ্ক চেষ্টা করুন",
     "allClearTitle": "সবকিছু ঠিকঠাক আছে!",
     "allClearSubtitle": "এই মুহূর্তে কম স্টক, মেয়াদ বা বাকির কোনো জরুরি অ্যালার্ট নেই।"
   },
   "common": {
     "save": "সেভ করুন",
+    "saving": "সেভ হচ্ছে...",
+    "edit": "বদলান",
+    "delete": "মুছুন",
     "cancel": "বাতিল",
     "uploadPhoto": "ছবি দিন",
     "changePhoto": "ছবি বদলান",

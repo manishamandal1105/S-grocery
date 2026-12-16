@@ -13,6 +13,7 @@ import {
   markBrowserNotified,
   showInstantBrowserNotification,
 } from './utils/notifications';
+import { setAppLanguage } from './lib/i18n';
 import {
   isNotificationApiSupported,
   getNotificationPermission,
@@ -20,6 +21,7 @@ import {
   subscribeToWebPush,
   unsubscribeFromWebPush,
   triggerTestNotification,
+  triggerDailyAlertPushCheck,
 } from './lib/pushService';
 import {
   syncFromCloud,
@@ -29,14 +31,24 @@ import {
   restockProduct,
   deleteProduct,
   saveCustomer,
+  deleteCustomer,
   createBillAtomic,
   cancelBillAtomic,
   addKhataEntry,
+  deleteKhataEntry,
   saveSupplier,
+  deleteSupplier,
   addSupplierEntry,
+  deleteSupplierEntry,
   addExpense,
+  deleteExpense,
 } from './lib/dataService';
-import { initSyncListeners, subscribeSync, processSyncQueue } from './lib/syncEngine';
+import {
+  initSyncListeners,
+  subscribeSync,
+  processSyncQueue,
+  retryFailedSyncItems,
+} from './lib/syncEngine';
 
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -108,6 +120,7 @@ export default function App() {
   const [syncState, setSyncState] = useState({
     online: typeof navigator !== 'undefined' ? navigator.onLine : true,
     pendingCount: 0,
+    failedCount: 0,
     syncing: false,
   });
 
@@ -143,7 +156,7 @@ export default function App() {
     [notifications, readNotificationIds]
   );
 
-  // Sync Web Push subscription status when logged in
+  // Sync Web Push subscription status & trigger daily server alert check when logged in
   useEffect(() => {
     if (!user) return;
     getCurrentPushSubscription().then((sub) => {
@@ -153,6 +166,7 @@ export default function App() {
         try {
           if (localStorage.getItem('gramin_alerts_enabled') !== 'false') {
             setAlertsEnabled(true);
+            triggerDailyAlertPushCheck(user.id);
           }
         } catch {
           setAlertsEnabled(true);
@@ -207,6 +221,10 @@ export default function App() {
     setNotificationsOpen(false);
     if (item.targetTab === 'sync') {
       handleSyncNow();
+      return;
+    }
+    if (item.targetTab === 'retry_failed_sync') {
+      retryFailedSyncItems(shopId).then(() => handleSyncNow());
       return;
     }
     handleNavigate(
@@ -341,6 +359,16 @@ export default function App() {
     if (!targetShopId) return;
     const data = await loadShopBundle(targetShopId);
     setBundle(data);
+    if (data?.shop?.language) {
+      try {
+        const localSaved = localStorage.getItem('gramin_lang');
+        if (!localSaved) {
+          setAppLanguage(data.shop.language);
+        }
+      } catch {
+        setAppLanguage(data.shop.language);
+      }
+    }
   }, []);
 
   const refreshAll = useCallback(
@@ -474,6 +502,7 @@ export default function App() {
       } catch {
         // ignore sessionStorage errors
       }
+      await unsubscribeFromWebPush(shopId).catch(() => {});
     }
     pendingEntryPromptRef.current = false;
     if (isSupabaseConfigured && supabase) {
@@ -623,8 +652,16 @@ export default function App() {
                 await refreshLocal(shopId);
                 return created;
               }}
+              onDeleteCustomer={async (custId) => {
+                await deleteCustomer(shopId, custId);
+                await refreshLocal(shopId);
+              }}
               onAddKhataEntry={async (entry) => {
                 await addKhataEntry({ ...entry, shopId });
+                await refreshLocal(shopId);
+              }}
+              onDeleteKhataEntry={async (tx) => {
+                await deleteKhataEntry(shopId, tx);
                 await refreshLocal(shopId);
               }}
             />
@@ -663,12 +700,24 @@ export default function App() {
                 await refreshLocal(shopId);
                 return created;
               }}
+              onDeleteSupplier={async (suppId) => {
+                await deleteSupplier(shopId, suppId);
+                await refreshLocal(shopId);
+              }}
               onAddSupplierEntry={async (entry) => {
                 await addSupplierEntry({ ...entry, shopId });
                 await refreshLocal(shopId);
               }}
+              onDeleteSupplierEntry={async (tx) => {
+                await deleteSupplierEntry(shopId, tx);
+                await refreshLocal(shopId);
+              }}
               onAddExpense={async (expData) => {
                 await addExpense({ ...expData, shopId });
+                await refreshLocal(shopId);
+              }}
+              onDeleteExpense={async (expId) => {
+                await deleteExpense(shopId, expId);
                 await refreshLocal(shopId);
               }}
             />

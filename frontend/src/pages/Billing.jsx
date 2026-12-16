@@ -96,7 +96,9 @@ export default function Billing({
   const [lastAddedName, setLastAddedName] = useState('');
   const [showScanner, setShowScanner] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
+  const [stockNotice, setStockNotice] = useState('');
   const [unknownScannedCode, setUnknownScannedCode] = useState('');
+  const [showAllProducts, setShowAllProducts] = useState(false);
   const voice = useVoiceSearch({
     onResult: setSearch,
     onBeforeStart: () => {
@@ -205,16 +207,17 @@ export default function Billing({
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
   const [quickCustErrors, setQuickCustErrors] = useState({ name: '', phone: '' });
+  const [savingQuickCust, setSavingQuickCust] = useState(false);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return products.slice(0, 24);
+    if (!q) return showAllProducts ? products : products.slice(0, 24);
     return products.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         (p.barcode && p.barcode.toLowerCase().includes(q))
     );
-  }, [products, search]);
+  }, [products, search, showAllProducts]);
 
   const totalAmount = useMemo(
     () => Number(cart.reduce((sum, item) => sum + Number(item.subtotal || 0), 0).toFixed(2)),
@@ -320,6 +323,7 @@ export default function Billing({
         next[idx] = {
           ...next[idx],
           qty: newQty,
+          unit_price,
           subtotal: Number((newQty * unit_price).toFixed(2)),
         };
         return next;
@@ -337,6 +341,11 @@ export default function Billing({
         },
       ];
     });
+    if (Number(product.stock_qty || 0) <= 0) {
+      setStockNotice(t('billing.outOfStockAddedWarning', { name: product.name }));
+    } else {
+      setStockNotice('');
+    }
     setLooseProduct(null);
     setError('');
     setLastAddedName(product.name);
@@ -388,7 +397,7 @@ export default function Billing({
     const payment = computePaymentAmounts();
     const sum = Number((payment.cashPaid + payment.upiPaid + payment.bakiAmount).toFixed(2));
 
-    if (payMode === 'split' && Math.abs(sum - totalAmount) > 0.5) {
+    if (payMode === 'split' && Math.abs(sum - totalAmount) > 0.01) {
       setError(t('billing.splitMismatch', { total: totalAmount.toFixed(2) }));
       return;
     }
@@ -454,6 +463,7 @@ export default function Billing({
 
   const handleQuickCustomerSave = async (e) => {
     e.preventDefault();
+    if (savingQuickCust) return;
     const nextErrors = {
       name: !newCustName.trim() ? t('khata.customerNameRequired') : '',
       phone: !isValidIndianMobile(newCustPhone) ? t('auth.invalidMobile') : '',
@@ -461,20 +471,30 @@ export default function Billing({
     setQuickCustErrors(nextErrors);
     if (nextErrors.name || nextErrors.phone) return;
 
-    const created = await onQuickAddCustomer({
-      name: newCustName.trim(),
-      phone: newCustPhone.trim(),
-      address: '',
-      current_baki: 0,
-    });
-    if (created?.id) {
-      setCustomerId(created.id);
+    setSavingQuickCust(true);
+    try {
+      const created = await onQuickAddCustomer({
+        name: newCustName.trim(),
+        phone: newCustPhone.trim(),
+        address: '',
+        current_baki: 0,
+      });
+      if (created?.id) {
+        setCustomerId(created.id);
+      }
+      setNewCustName('');
+      setNewCustPhone('');
+      setQuickCustErrors({ name: '', phone: '' });
+      setShowAddCustomer(false);
+      setError('');
+    } catch (err) {
+      setQuickCustErrors((prev) => ({
+        ...prev,
+        phone: err?.message || 'Could not save customer',
+      }));
+    } finally {
+      setSavingQuickCust(false);
     }
-    setNewCustName('');
-    setNewCustPhone('');
-    setQuickCustErrors({ name: '', phone: '' });
-    setShowAddCustomer(false);
-    setError('');
   };
 
   // Post-bill success screen
@@ -676,12 +696,27 @@ export default function Billing({
             </div>
           )}
 
+          {stockNotice && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+              <span>{stockNotice}</span>
+              <button
+                type="button"
+                onClick={() => setStockNotice('')}
+                className="rounded-md p-0.5 hover:bg-red-100"
+                aria-label="Dismiss warning"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Product Grid */}
           {filteredProducts.length === 0 ? (
             <div className="rounded-2xl bg-white p-8 text-center text-xs text-stone-400 shadow-sm">
               {t('inventory.noProducts')}
             </div>
           ) : (
+            <>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
               {filteredProducts.map((product) => {
                 const isLoose = product.unit === 'kg' || product.unit === 'L';
@@ -758,6 +793,21 @@ export default function Billing({
                 );
               })}
             </div>
+            {!search.trim() && !showAllProducts && products.length > 24 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs">
+                <span className="font-medium text-stone-600">
+                  {t('billing.showingLimitedItems', { shown: 24, total: products.length })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAllProducts(true)}
+                  className="rounded-xl bg-emerald-50 px-3 py-1 font-extrabold text-emerald-700 hover:bg-emerald-100"
+                >
+                  {t('billing.showAllItems', { total: products.length })}
+                </button>
+              </div>
+            )}
+            </>
           )}
         </div>
 
@@ -976,7 +1026,7 @@ export default function Billing({
                 ).toFixed(2)
               );
               const splitDiff = Number((totalAmount - splitEntered).toFixed(2));
-              const isMatched = Math.abs(splitDiff) <= 0.5;
+              const isMatched = Math.abs(splitDiff) <= 0.01;
 
               return (
                 <div className="mt-3 rounded-2xl bg-stone-50 p-3">
@@ -1474,9 +1524,10 @@ export default function Billing({
             </div>
             <button
               type="submit"
-              className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-bold text-white"
+              disabled={savingQuickCust}
+              className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-bold text-white disabled:opacity-60"
             >
-              {t('khata.saveCustomer')}
+              {savingQuickCust ? t('common.saving') : t('khata.saveCustomer')}
             </button>
           </form>
         </div>

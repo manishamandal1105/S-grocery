@@ -14,3 +14,9 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         value: https://gramin-dokan-wb26.web.app,http://localhost:5173
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@gramindokan.app

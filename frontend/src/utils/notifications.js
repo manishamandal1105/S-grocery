@@ -110,6 +110,20 @@ export function buildShopNotifications({
     });
   }
 
+  if (Number(syncState?.failedCount || 0) > 0) {
+    items.push({
+      id: `failed_sync:${syncState.failedCount}`,
+      severity: 'critical',
+      type: 'sync',
+      title: t('notifications.failedSyncTitle'),
+      body: t('notifications.failedSyncBody', {
+        count: syncState.failedCount,
+      }),
+      targetTab: 'retry_failed_sync',
+      targetFilter: null,
+    });
+  }
+
   items.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   return items;
 }

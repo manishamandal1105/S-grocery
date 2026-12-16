@@ -156,7 +156,10 @@
     "voiceOn": "Voice On",
     "voiceOff": "Voice Off",
     "speakAgain": "Repeat",
-    "speakingNow": "Speaking..."
+    "speakingNow": "Speaking...",
+    "showingLimitedItems": "Showing {{shown}} of {{total}} items. Search or tap Show All.",
+    "showAllItems": "Show All ({{total}})",
+    "outOfStockAddedWarning": "Added out-of-stock item ({{name}}) — stock will go negative."
   },
   "khata": {
     "title": "Customer Credit Ledger",
@@ -185,7 +188,12 @@
     "saveEntry": "Save Entry",
     "back": "Back",
     "voiceListening": "Listening... speak customer name or phone",
-    "customerNameRequired": "Please enter customer name."
+    "customerNameRequired": "Please enter customer name.",
+    "editCustomer": "Edit Customer",
+    "deleteCustomer": "Delete Customer",
+    "confirmDeleteCustomer": "Delete this customer and all their ledger history?",
+    "confirmDeleteEntry": "Delete this ledger entry and reverse the balance?",
+    "invalidAmount": "Please enter a valid amount greater than ₹0."
   },
   "inventory": {
     "title": "Stock & Inventory",
@@ -236,7 +244,9 @@
     "catalogOnlineTag": "Online DB",
     "catalogCustomHint": "Not in list? Just keep typing to add your own custom item.",
     "sellingPriceInvalid": "Selling price must be greater than ₹0.",
-    "lossWarning": "Selling price is lower than buying price — this will record a loss."
+    "lossWarning": "Selling price is lower than buying price — this will record a loss.",
+    "productNameRequired": "Please enter product name.",
+    "invalidRestockQty": "Restock quantity must be greater than 0."
   },
   "mahajan": {
     "tabMahajan": "Suppliers",
@@ -260,7 +270,13 @@
     "expenseTitle": "Expense Description (Electricity, Rent, Tea)",
     "expenseAmount": "Amount (₹)",
     "noExpenses": "No expenses recorded.",
-    "totalExpenses": "Total Expenses"
+    "totalExpenses": "Total Expenses",
+    "editSupplier": "Edit Supplier",
+    "confirmDeleteSupplier": "Delete this supplier and all their transactions?",
+    "confirmDeleteTx": "Delete this supplier transaction and reverse payable?",
+    "editExpense": "Edit Expense",
+    "confirmDeleteExpense": "Delete this expense?",
+    "invalidExpense": "Enter expense description and valid amount greater than ₹0."
   },
   "reports": {
     "title": "Profit & Loss",
@@ -314,11 +330,17 @@
     "overdueBakiBody": "Pending credit {{amount}} overdue ({{days}}d).",
     "pendingSyncTitle": "Offline Changes Pending",
     "pendingSyncBody": "{{count}} record(s) waiting to sync to cloud.",
+    "failedSyncTitle": "Sync Attention Needed",
+    "failedSyncBody": "{{count}} offline item(s) could not sync. Tap to retry.",
+    "retryFailedSync": "Retry Failed Sync",
     "allClearTitle": "All caught up!",
     "allClearSubtitle": "No low stock, expiry, or overdue credit alerts right now."
   },
   "common": {
     "save": "Save",
+    "saving": "Saving...",
+    "edit": "Edit",
+    "delete": "Delete",
     "cancel": "Cancel",
     "uploadPhoto": "Add Photo",
     "changePhoto": "Change Photo",

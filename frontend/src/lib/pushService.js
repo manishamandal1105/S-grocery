@@ -148,7 +148,7 @@ export async function subscribeToWebPush(
 
       if (isSupabaseConfigured && supabase && shopId) {
         try {
-          await supabase.from('push_subscriptions').upsert(
+          const { error: upsertErr } = await supabase.from('push_subscriptions').upsert(
             {
               shop_id: shopId,
               endpoint,
@@ -157,8 +157,21 @@ export async function subscribeToWebPush(
               user_agent: payload.user_agent.slice(0, 240),
               updated_at: new Date().toISOString(),
             },
-            { onConflict: 'endpoint' }
+            { onConflict: 'shop_id,endpoint' }
           );
+          if (upsertErr) {
+            await supabase.from('push_subscriptions').upsert(
+              {
+                shop_id: shopId,
+                endpoint,
+                p256dh,
+                auth,
+                user_agent: payload.user_agent.slice(0, 240),
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'endpoint' }
+            );
+          }
         } catch {
           // ignore if SQL migration not run yet
         }
@@ -221,4 +234,26 @@ export async function triggerTestNotification({ title, body }) {
   }
   const shown = await showInstantBrowserNotification({ title, body, tag: 'gramin-test' });
   return { via: shown ? 'browser' : 'none', sent: shown ? 1 : 0 };
+}
+
+export async function triggerDailyAlertPushCheck(shopId) {
+  if (!isApiConfigured || !shopId) return null;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+  const todayKey = `gramin_push_checked_${shopId}_${new Date().toISOString().slice(0, 10)}`;
+  try {
+    if (localStorage.getItem(todayKey)) return null;
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const res = await apiRequest('POST', '/api/notifications/check-alerts');
+    try {
+      localStorage.setItem(todayKey, '1');
+    } catch {
+      // ignore storage errors
+    }
+    return res;
+  } catch {
+    return null;
+  }
 }

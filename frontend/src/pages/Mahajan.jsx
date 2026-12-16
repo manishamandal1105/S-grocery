@@ -9,6 +9,8 @@ import {
   ArrowLeft,
   X,
   Calendar,
+  Edit3,
+  Trash2,
 } from 'lucide-react';
 import { formatINR, todayISO } from '../utils/formatters';
 import { sanitizeIndianPhone, isValidIndianMobile } from '../utils/validators';
@@ -23,8 +25,11 @@ export default function Mahajan({
   supplierTransactions = [],
   expenses = [],
   onSaveSupplier,
+  onDeleteSupplier,
   onAddSupplierEntry,
+  onDeleteSupplierEntry,
   onAddExpense,
+  onDeleteExpense,
 }) {
   const { t } = useTranslation();
   const [subTab, setSubTab] = useState('mahajan'); // 'mahajan' | 'expenses'
@@ -32,22 +37,29 @@ export default function Mahajan({
   const [selectedSupplierId, setSelectedSupplierId] = useState(null);
   const voice = useVoiceSearch({ onResult: setSearch });
 
-  // Add Supplier Modal
+  // Add / Edit Supplier Modal
   const [showAddSupp, setShowAddSupp] = useState(false);
+  const [editingSuppId, setEditingSuppId] = useState(null);
   const [suppName, setSuppName] = useState('');
   const [suppPhone, setSuppPhone] = useState('');
   const [suppErrors, setSuppErrors] = useState({ name: '', phone: '' });
+  const [savingSupp, setSavingSupp] = useState(false);
 
   // Supplier Tx Modal
   const [txModal, setTxModal] = useState(null); // { supplierId, type: 'PURCHASE' | 'PAID' }
   const [txAmount, setTxAmount] = useState('');
   const [txNote, setTxNote] = useState('');
+  const [txError, setTxError] = useState('');
+  const [savingTx, setSavingTx] = useState(false);
 
   // Expense Form
   const [showExpModal, setShowExpModal] = useState(false);
+  const [editingExpense, setEditingExpense] = useState(null);
   const [expTitle, setExpTitle] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expDate, setExpDate] = useState(todayISO());
+  const [expError, setExpError] = useState('');
+  const [savingExp, setSavingExp] = useState(false);
 
   const totalPayable = useMemo(
     () => suppliers.reduce((sum, s) => sum + Number(s.pending_payable || 0), 0),
@@ -75,8 +87,25 @@ export default function Mahajan({
     [supplierTransactions, selectedSupplierId]
   );
 
+  const openAddSupplier = () => {
+    setEditingSuppId(null);
+    setSuppName('');
+    setSuppPhone('');
+    setSuppErrors({ name: '', phone: '' });
+    setShowAddSupp(true);
+  };
+
+  const openEditSupplier = (s) => {
+    setEditingSuppId(s.id);
+    setSuppName(s.name || '');
+    setSuppPhone(s.phone || '');
+    setSuppErrors({ name: '', phone: '' });
+    setShowAddSupp(true);
+  };
+
   const handleSaveSupplier = async (e) => {
     e.preventDefault();
+    if (savingSupp) return;
     const nextErrors = {
       name: !suppName.trim() ? t('mahajan.supplierNameRequired') : '',
       phone:
@@ -87,47 +116,175 @@ export default function Mahajan({
     setSuppErrors(nextErrors);
     if (nextErrors.name || nextErrors.phone) return;
 
-    const created = await onSaveSupplier({
-      name: suppName.trim(),
-      phone: suppPhone.trim(),
-      pending_payable: 0,
-    });
-    setSuppName('');
-    setSuppPhone('');
-    setSuppErrors({ name: '', phone: '' });
-    setShowAddSupp(false);
-    if (created?.id) setSelectedSupplierId(created.id);
+    setSavingSupp(true);
+    try {
+      const payload = {
+        name: suppName.trim(),
+        phone: suppPhone.trim(),
+      };
+      if (editingSuppId) {
+        payload.id = editingSuppId;
+      } else {
+        payload.pending_payable = 0;
+      }
+      const saved = await onSaveSupplier(payload);
+      setEditingSuppId(null);
+      setSuppName('');
+      setSuppPhone('');
+      setSuppErrors({ name: '', phone: '' });
+      setShowAddSupp(false);
+      if (saved?.id) setSelectedSupplierId(saved.id);
+    } finally {
+      setSavingSupp(false);
+    }
   };
 
   const handleSaveTx = async (e) => {
     e.preventDefault();
+    if (savingTx) return;
     const amt = parseFloat(txAmount);
-    if (!txModal || Number.isNaN(amt) || amt <= 0) return;
-    await onAddSupplierEntry({
-      supplierId: txModal.supplierId,
-      type: txModal.type,
-      amount: amt,
-      note: txNote,
-    });
-    setTxModal(null);
-    setTxAmount('');
-    setTxNote('');
+    if (!txModal || Number.isNaN(amt) || amt <= 0) {
+      setTxError(t('khata.invalidAmount'));
+      return;
+    }
+    setSavingTx(true);
+    setTxError('');
+    try {
+      await onAddSupplierEntry({
+        supplierId: txModal.supplierId,
+        type: txModal.type,
+        amount: amt,
+        note: txNote,
+      });
+      setTxModal(null);
+      setTxAmount('');
+      setTxNote('');
+    } finally {
+      setSavingTx(false);
+    }
+  };
+
+  const openAddExpense = () => {
+    setEditingExpense(null);
+    setExpTitle('');
+    setExpAmount('');
+    setExpDate(todayISO());
+    setExpError('');
+    setShowExpModal(true);
+  };
+
+  const openEditExpense = (exp) => {
+    setEditingExpense(exp);
+    setExpTitle(exp.title || '');
+    setExpAmount(String(exp.amount ?? ''));
+    setExpDate(exp.expense_date || todayISO());
+    setExpError('');
+    setShowExpModal(true);
   };
 
   const handleSaveExpense = async (e) => {
     e.preventDefault();
+    if (savingExp) return;
     const amt = parseFloat(expAmount);
-    if (!expTitle.trim() || Number.isNaN(amt) || amt <= 0) return;
-    await onAddExpense({
-      title: expTitle.trim(),
-      amount: amt,
-      expenseDate: expDate || todayISO(),
-    });
-    setExpTitle('');
-    setExpAmount('');
-    setExpDate(todayISO());
-    setShowExpModal(false);
+    if (!expTitle.trim() || Number.isNaN(amt) || amt <= 0) {
+      setExpError(t('mahajan.invalidExpense'));
+      return;
+    }
+    setSavingExp(true);
+    setExpError('');
+    try {
+      await onAddExpense({
+        id: editingExpense?.id,
+        createdAt: editingExpense?.created_at,
+        title: expTitle.trim(),
+        amount: amt,
+        expenseDate: expDate || todayISO(),
+      });
+      setEditingExpense(null);
+      setExpTitle('');
+      setExpAmount('');
+      setExpDate(todayISO());
+      setShowExpModal(false);
+    } finally {
+      setSavingExp(false);
+    }
   };
+
+  const supplierModalJsx = showAddSupp && (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
+      <form
+        noValidate
+        onSubmit={handleSaveSupplier}
+        className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+          <h3 className="text-base font-extrabold text-stone-900">
+            {editingSuppId ? t('mahajan.editSupplier') : t('mahajan.addSupplier')}
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              setSuppErrors({ name: '', phone: '' });
+              setEditingSuppId(null);
+              setShowAddSupp(false);
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-4 space-y-3">
+          <div>
+            <input
+              required
+              type="text"
+              value={suppName}
+              onChange={(e) => {
+                setSuppName(e.target.value);
+                if (suppErrors.name) setSuppErrors((prev) => ({ ...prev, name: '' }));
+              }}
+              placeholder={t('mahajan.supplierName')}
+              className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                suppErrors.name ? 'border-red-400' : 'border-stone-300'
+              }`}
+            />
+            {suppErrors.name && (
+              <p className="mt-1 text-[11px] font-semibold text-red-600">{suppErrors.name}</p>
+            )}
+          </div>
+          <div>
+            <input
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={suppPhone}
+              onChange={(e) => {
+                const clean = sanitizeIndianPhone(e.target.value);
+                setSuppPhone(clean);
+                if (suppErrors.phone && (!clean || isValidIndianMobile(clean))) {
+                  setSuppErrors((prev) => ({ ...prev, phone: '' }));
+                }
+              }}
+              placeholder={t('mahajan.supplierPhone')}
+              className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
+                suppErrors.phone ? 'border-red-400' : 'border-stone-300'
+              }`}
+            />
+            {suppErrors.phone && (
+              <p className="mt-1 text-[11px] font-semibold text-red-600">{suppErrors.phone}</p>
+            )}
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={savingSupp}
+          className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white disabled:opacity-60"
+        >
+          {savingSupp ? t('common.saving') : t('common.save')}
+        </button>
+      </form>
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -182,23 +339,48 @@ export default function Mahajan({
                     </p>
                   )}
                 </div>
-                <span
-                  className={`rounded-2xl px-3 py-1.5 text-sm font-extrabold ${
-                    Number(selectedSupplier.pending_payable) > 0
-                      ? 'bg-amber-100 text-amber-900'
-                      : 'bg-emerald-100 text-emerald-700'
-                  }`}
-                >
-                  {formatINR(selectedSupplier.pending_payable)}
-                </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span
+                    className={`rounded-2xl px-3 py-1.5 text-sm font-extrabold ${
+                      Number(selectedSupplier.pending_payable) > 0
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {formatINR(selectedSupplier.pending_payable)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openEditSupplier(selectedSupplier)}
+                    title={t('mahajan.editSupplier')}
+                    className="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-100 text-stone-700 hover:bg-stone-200"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                  {onDeleteSupplier && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm(t('mahajan.confirmDeleteSupplier'))) return;
+                        await onDeleteSupplier(selectedSupplier.id);
+                        setSelectedSupplierId(null);
+                      }}
+                      title={t('common.delete')}
+                      className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() =>
-                    setTxModal({ supplierId: selectedSupplier.id, type: 'PURCHASE' })
-                  }
+                  onClick={() => {
+                    setTxError('');
+                    setTxModal({ supplierId: selectedSupplier.id, type: 'PURCHASE' });
+                  }}
                   className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl bg-amber-500 px-3 py-2.5 text-xs font-extrabold text-amber-950 active:scale-[0.98]"
                 >
                   <Plus className="h-4 w-4" />
@@ -206,9 +388,10 @@ export default function Mahajan({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setTxModal({ supplierId: selectedSupplier.id, type: 'PAID' })
-                  }
+                  onClick={() => {
+                    setTxError('');
+                    setTxModal({ supplierId: selectedSupplier.id, type: 'PAID' });
+                  }}
                   className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl bg-emerald-700 px-3 py-2.5 text-xs font-extrabold text-white active:scale-[0.98]"
                 >
                   <Minus className="h-4 w-4" />
@@ -246,13 +429,28 @@ export default function Mahajan({
                             {new Date(tx.created_at).toLocaleString()}
                           </p>
                         </div>
-                        <p
-                          className={`text-base font-extrabold ${
-                            isPurchase ? 'text-amber-700' : 'text-emerald-700'
-                          }`}
-                        >
-                          {isPurchase ? '+' : '-'} {formatINR(tx.amount)}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p
+                            className={`text-base font-extrabold ${
+                              isPurchase ? 'text-amber-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            {isPurchase ? '+' : '-'} {formatINR(tx.amount)}
+                          </p>
+                          {onDeleteSupplierEntry && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(t('mahajan.confirmDeleteTx'))) return;
+                                await onDeleteSupplierEntry(tx);
+                              }}
+                              title={t('common.delete')}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-stone-400 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -264,6 +462,7 @@ export default function Mahajan({
             {txModal && (
               <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
                 <form
+                  noValidate
                   onSubmit={handleSaveTx}
                   className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
                 >
@@ -273,25 +472,36 @@ export default function Mahajan({
                     </h3>
                     <button
                       type="button"
-                      onClick={() => setTxModal(null)}
+                      onClick={() => {
+                        setTxError('');
+                        setTxModal(null);
+                      }}
                       className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
                   <div className="mt-4 space-y-3">
-                    <input
-                      required
-                      autoFocus
-                      type="number"
-                      min="1"
-                      step="1"
-                      inputMode="decimal"
-                      value={txAmount}
-                      onChange={(e) => setTxAmount(e.target.value)}
-                      placeholder={t('khata.amount')}
-                      className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold"
-                    />
+                    <div>
+                      <input
+                        required
+                        autoFocus
+                        type="number"
+                        min="1"
+                        step="1"
+                        inputMode="decimal"
+                        value={txAmount}
+                        onChange={(e) => {
+                          setTxAmount(e.target.value);
+                          if (txError) setTxError('');
+                        }}
+                        placeholder={t('khata.amount')}
+                        className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold"
+                      />
+                      {txError && (
+                        <p className="mt-1 text-[11px] font-semibold text-red-600">{txError}</p>
+                      )}
+                    </div>
                     <input
                       type="text"
                       value={txNote}
@@ -302,15 +512,17 @@ export default function Mahajan({
                   </div>
                   <button
                     type="submit"
-                    className={`mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl text-sm font-extrabold text-white ${
+                    disabled={savingTx}
+                    className={`mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl text-sm font-extrabold text-white disabled:opacity-60 ${
                       txModal.type === 'PURCHASE' ? 'bg-amber-600' : 'bg-emerald-700'
                     }`}
                   >
-                    {t('khata.saveEntry')}
+                    {savingTx ? t('common.saving') : t('khata.saveEntry')}
                   </button>
                 </form>
               </div>
             )}
+            {supplierModalJsx}
           </div>
         ) : (
           <div className="space-y-4">
@@ -337,7 +549,7 @@ export default function Mahajan({
               </div>
               <button
                 type="button"
-                onClick={() => setShowAddSupp(true)}
+                onClick={openAddSupplier}
                 className="flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95"
               >
                 <Plus className="h-4 w-4" />
@@ -386,79 +598,7 @@ export default function Mahajan({
               </div>
             )}
 
-            {showAddSupp && (
-              <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
-                <form
-                  noValidate
-                  onSubmit={handleSaveSupplier}
-                  className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
-                >
-                  <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                    <h3 className="text-base font-extrabold text-stone-900">
-                      {t('mahajan.addSupplier')}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSuppErrors({ name: '', phone: '' });
-                        setShowAddSupp(false);
-                      }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    <div>
-                      <input
-                        required
-                        type="text"
-                        value={suppName}
-                        onChange={(e) => {
-                          setSuppName(e.target.value);
-                          if (suppErrors.name) setSuppErrors((prev) => ({ ...prev, name: '' }));
-                        }}
-                        placeholder={t('mahajan.supplierName')}
-                        className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
-                          suppErrors.name ? 'border-red-400' : 'border-stone-300'
-                        }`}
-                      />
-                      {suppErrors.name && (
-                        <p className="mt-1 text-[11px] font-semibold text-red-600">{suppErrors.name}</p>
-                      )}
-                    </div>
-                    <div>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        maxLength={10}
-                        value={suppPhone}
-                        onChange={(e) => {
-                          const clean = sanitizeIndianPhone(e.target.value);
-                          setSuppPhone(clean);
-                          if (suppErrors.phone && (!clean || isValidIndianMobile(clean))) {
-                            setSuppErrors((prev) => ({ ...prev, phone: '' }));
-                          }
-                        }}
-                        placeholder={t('mahajan.supplierPhone')}
-                        className={`w-full rounded-xl border px-3.5 py-3 text-sm font-medium ${
-                          suppErrors.phone ? 'border-red-400' : 'border-stone-300'
-                        }`}
-                      />
-                      {suppErrors.phone && (
-                        <p className="mt-1 text-[11px] font-semibold text-red-600">{suppErrors.phone}</p>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
-                  >
-                    {t('common.save')}
-                  </button>
-                </form>
-              </div>
-            )}
+            {supplierModalJsx}
           </div>
         )
       ) : (
@@ -473,7 +613,7 @@ export default function Mahajan({
             </div>
             <button
               type="button"
-              onClick={() => setShowExpModal(true)}
+              onClick={openAddExpense}
               className="flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95"
             >
               <Plus className="h-4 w-4" />
@@ -501,9 +641,32 @@ export default function Mahajan({
                       </p>
                     </div>
                   </div>
-                  <p className="text-sm font-extrabold text-rose-600">
-                    - {formatINR(exp.amount)}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-extrabold text-rose-600">
+                      - {formatINR(exp.amount)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openEditExpense(exp)}
+                      title={t('mahajan.editExpense')}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    {onDeleteExpense && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(t('mahajan.confirmDeleteExpense'))) return;
+                          await onDeleteExpense(exp.id);
+                        }}
+                        title={t('common.delete')}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-stone-400 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -512,16 +675,21 @@ export default function Mahajan({
           {showExpModal && (
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4">
               <form
+                noValidate
                 onSubmit={handleSaveExpense}
                 className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl"
               >
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                   <h3 className="text-base font-extrabold text-stone-900">
-                    {t('mahajan.expensesTitle')}
+                    {editingExpense ? t('mahajan.editExpense') : t('mahajan.expensesTitle')}
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setShowExpModal(false)}
+                    onClick={() => {
+                      setExpError('');
+                      setEditingExpense(null);
+                      setShowExpModal(false);
+                    }}
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100"
                   >
                     <X className="h-4 w-4" />
@@ -532,7 +700,10 @@ export default function Mahajan({
                     required
                     type="text"
                     value={expTitle}
-                    onChange={(e) => setExpTitle(e.target.value)}
+                    onChange={(e) => {
+                      setExpTitle(e.target.value);
+                      if (expError) setExpError('');
+                    }}
                     placeholder={t('mahajan.expenseTitle')}
                     className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-sm font-medium"
                   />
@@ -543,7 +714,10 @@ export default function Mahajan({
                     step="1"
                     inputMode="decimal"
                     value={expAmount}
-                    onChange={(e) => setExpAmount(e.target.value)}
+                    onChange={(e) => {
+                      setExpAmount(e.target.value);
+                      if (expError) setExpError('');
+                    }}
                     placeholder={t('mahajan.expenseAmount')}
                     className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-xl font-extrabold"
                   />
@@ -553,12 +727,16 @@ export default function Mahajan({
                     onChange={(e) => setExpDate(e.target.value)}
                     className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-semibold"
                   />
+                  {expError && (
+                    <p className="text-[11px] font-semibold text-red-600">{expError}</p>
+                  )}
                 </div>
                 <button
                   type="submit"
-                  className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white"
+                  disabled={savingExp}
+                  className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-emerald-700 text-sm font-extrabold text-white disabled:opacity-60"
                 >
-                  {t('common.save')}
+                  {savingExp ? t('common.saving') : t('common.save')}
                 </button>
               </form>
             </div>
