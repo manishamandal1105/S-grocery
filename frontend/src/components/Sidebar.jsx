@@ -38,8 +38,13 @@ export default function Sidebar({
 
   return (
     <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 z-30 bg-emerald-900 text-white shadow-xl dark:border-r dark:border-white/10 dark:bg-emerald-950/75 dark:backdrop-blur-xl">
-      {/* Brand */}
-      <div className="flex items-center gap-3 border-b border-emerald-800 dark:border-white/10 px-5 py-5">
+      {/* Brand (click to open Settings) */}
+      <button
+        type="button"
+        onClick={() => onNavigate('settings')}
+        title={t('nav.settings')}
+        className="flex w-full items-center gap-3 border-b border-emerald-800 dark:border-white/10 px-5 py-5 text-left transition hover:bg-emerald-800/40 active:scale-[0.99]"
+      >
         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-800 ring-1 ring-white/15">
           {shop?.image_url ? (
             <img
@@ -60,7 +65,7 @@ export default function Sidebar({
             {shop?.owner_name || t('app.tagline')}
           </p>
         </div>
-      </div>
+      </button>
 
       {/* Navigation */}
       <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4" aria-label="Sidebar Navigation">

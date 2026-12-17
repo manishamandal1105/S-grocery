@@ -52,8 +52,14 @@ export default function TopBar({
   return (
     <header className="sticky top-0 z-20 border-b border-emerald-900/10 bg-emerald-800 md:bg-white dark:border-white/10 dark:bg-emerald-950/75 dark:md:bg-stone-950/65 text-white md:text-stone-900 dark:md:text-stone-100 backdrop-blur-xl shadow-sm">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3.5 py-2.5 sm:px-6 lg:px-8">
-        {/* Mobile Brand */}
-        <div className="flex min-w-0 items-center gap-2 md:hidden">
+        {/* Mobile Brand (tap to open Settings) */}
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          title={t('nav.settings')}
+          aria-label={t('nav.settings')}
+          className="flex min-w-0 items-center gap-2 text-left transition active:scale-[0.98] md:hidden"
+        >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-700/80 ring-1 ring-white/20">
             {shop?.image_url ? (
               <img
@@ -74,19 +80,25 @@ export default function TopBar({
               {shop?.owner_name || t('app.tagline')}
             </p>
           </div>
-        </div>
+        </button>
 
-        {/* Desktop Page Title + Shop Avatar */}
+        {/* Desktop Page Title + Clickable Shop Avatar */}
         <div className="hidden md:flex items-center gap-3">
           {shop?.image_url && (
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-50 ring-1 ring-stone-200 dark:ring-white/15">
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title={t('nav.settings')}
+              aria-label={t('nav.settings')}
+              className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-50 ring-1 ring-stone-200 transition hover:ring-emerald-400 active:scale-95 dark:ring-white/15"
+            >
               <img
                 src={shop.image_url}
                 alt={shop.shop_name}
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
-            </div>
+            </button>
           )}
           <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
             {pageTitles[activeTab] || t('app.name')}
