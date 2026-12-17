@@ -130,7 +130,7 @@ export default function Billing({
   const setSplitBaki = (val) => updateDraft({ splitBaki: val });
 
   const [looseProduct, setLooseProduct] = useState(null);
-  const [mobileView, setMobileView] = useState('items'); // 'items' | 'cart' | 'history'
+  const [mobileView, setMobileView] = useState('cart'); // 'cart' | 'items' | 'history'
   const [desktopMode, setDesktopMode] = useState('pos'); // 'pos' | 'history'
   const [lastAddedName, setLastAddedName] = useState('');
   const [showScanner, setShowScanner] = useState(false);
@@ -159,7 +159,7 @@ export default function Billing({
       setDesktopMode('history');
       if (onClearInitialMode) onClearInitialMode();
     } else if (initialMode === 'pos') {
-      setMobileView('items');
+      setMobileView('cart');
       setDesktopMode('pos');
       if (onClearInitialMode) onClearInitialMode();
     }
@@ -492,7 +492,7 @@ export default function Billing({
           splitBaki: '',
         });
       }
-      setMobileView('items');
+      setMobileView('cart');
       setLastAddedName('');
     } catch (err) {
       setError(err.message || 'Failed to save bill');
@@ -608,25 +608,20 @@ export default function Billing({
   }
 
   return (
-    <div className={cart.length > 0 && mobileView === 'items' ? 'pb-20 lg:pb-0' : ''}>
-      {/* Mobile Quick Switch Tabs (Items / Bill Cart / History) */}
-      <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-stone-200/80 p-1 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileView('items')}
-          className={`rounded-xl py-2.5 text-[11px] font-extrabold transition ${
-            mobileView === 'items'
-              ? 'bg-white text-emerald-800 shadow-sm'
-              : 'text-stone-600'
-          }`}
-        >
-          {t('billing.tabAddItems')}
-        </button>
+    <div
+      className={
+        mobileView === 'cart' || (cart.length > 0 && mobileView === 'items')
+          ? 'pb-24 lg:pb-0'
+          : ''
+      }
+    >
+      {/* Mobile 2-Tab Switcher (Bill & History) */}
+      <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-stone-200/80 p-1 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileView('cart')}
-          className={`flex items-center justify-center gap-1 rounded-xl py-2.5 text-[11px] font-extrabold transition ${
-            mobileView === 'cart'
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
+            mobileView === 'cart' || mobileView === 'items'
               ? 'bg-white text-emerald-800 shadow-sm'
               : 'text-stone-600'
           }`}
@@ -639,7 +634,7 @@ export default function Billing({
         <button
           type="button"
           onClick={() => setMobileView('history')}
-          className={`flex items-center justify-center gap-1 rounded-xl py-2.5 text-[11px] font-extrabold transition ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
             mobileView === 'history'
               ? 'bg-white text-emerald-800 shadow-sm'
               : 'text-stone-600'
@@ -684,6 +679,21 @@ export default function Billing({
       >
         {/* Left Side: Search & Product Catalog */}
         <div className={`space-y-4 lg:col-span-7 ${mobileView === 'items' ? 'block' : 'hidden lg:block'}`}>
+          {/* Mobile Back-to-Bill Header when inside New Bill (Add Items) interface */}
+          <div className="flex items-center justify-between lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileView('cart')}
+              className="flex items-center gap-1.5 rounded-xl bg-stone-200/80 px-3 py-1.5 text-xs font-extrabold text-stone-800 active:scale-95"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>{t('billing.backToBill')}</span>
+            </button>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
+              {t('billing.itemsCount', { count: cart.length })}
+            </span>
+          </div>
+
           {/* Search Bar + Mic (Voice Search) + Camera Barcode Scan Button */}
           <div className="flex gap-2">
             <SearchInputWithVoice
@@ -859,25 +869,19 @@ export default function Billing({
         >
           <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMobileView('items')}
-                className="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-100 text-stone-700 lg:hidden"
-                aria-label="Back to items"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
               <ShoppingBag className="h-5 w-5 text-emerald-700" />
               <h2 className="text-sm font-extrabold text-stone-900">{t('billing.cart')}</h2>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMobileView('items')}
-                className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 lg:hidden"
-              >
-                {t('billing.addMoreItems')}
-              </button>
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMobileView('items')}
+                  className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 lg:hidden"
+                >
+                  {t('billing.addMoreItems')}
+                </button>
+              )}
               {cart.length > 0 && (
                 <button
                   type="button"
@@ -1457,6 +1461,23 @@ export default function Billing({
             </div>
           )}
         </section>
+      )}
+
+      {/* Floating Circular New Bill Button at bottom of Bill View (Mobile) */}
+      {mobileView === 'cart' && (
+        <div className="fixed bottom-[76px] right-4 z-30 lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileView('items');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-3.5 text-sm font-extrabold text-white shadow-2xl ring-2 ring-emerald-300/60 hover:bg-emerald-800 active:scale-95"
+          >
+            <Plus className="h-5 w-5 text-amber-300" />
+            <span>{t('billing.newBillBtn')}</span>
+          </button>
+        </div>
       )}
 
       {/* Sticky Floating Mobile Cart Bar (always visible while adding items on mobile) */}
