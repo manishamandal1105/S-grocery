@@ -162,7 +162,13 @@
     "showingLimitedItems": "{{total}}tar moddhe {{shown}}ta jinis dekhacche. Search korun ba Sob Dekhun.",
     "showAllItems": "Sob Dekhun ({{total}})",
     "outOfStockAddedWarning": "Out-of-stock jinis ({{name}}) add hoyeche — stock minus hobe.",
-    "clearCart": "Clear"
+    "clearCart": "Clear",
+    "draftsTitle": "Draft Bills ({{count}})",
+    "draftLabel": "Draft #{{num}}",
+    "tapToOpenDraft": "Full bill dekhite tap korun",
+    "noDrafts": "Ekhon kono draft bill nei. Suru korte niche Notun Bill button-e tap korun.",
+    "confirmDeleteDraft": "Ei draft bill-ta muche felben?",
+    "backToDrafts": "Sob Bill"
   },
   "khata": {
     "title": "Digital Baki Khata",

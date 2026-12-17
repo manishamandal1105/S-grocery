@@ -162,7 +162,13 @@
     "showingLimitedItems": "Showing {{shown}} of {{total}} items. Search or tap Show All.",
     "showAllItems": "Show All ({{total}})",
     "outOfStockAddedWarning": "Added out-of-stock item ({{name}}) — stock will go negative.",
-    "clearCart": "Clear"
+    "clearCart": "Clear",
+    "draftsTitle": "Saved Draft Bills ({{count}})",
+    "draftLabel": "Draft #{{num}}",
+    "tapToOpenDraft": "Tap to open full bill",
+    "noDrafts": "No draft bills right now. Tap New Bill below to start.",
+    "confirmDeleteDraft": "Discard this draft bill?",
+    "backToDrafts": "All Bills"
   },
   "khata": {
     "title": "Customer Credit Ledger",

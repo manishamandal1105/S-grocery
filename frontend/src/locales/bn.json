@@ -162,7 +162,13 @@
     "showingLimitedItems": "{{total}}টির মধ্যে {{shown}}টি জিনিস দেখাচ্ছে। খুঁজুন বা সব দেখুন।",
     "showAllItems": "সব দেখুন ({{total}})",
     "outOfStockAddedWarning": "স্টক শূন্য থাকা জিনিস ({{name}}) যোগ হয়েছে — স্টক মাইনাস হবে।",
-    "clearCart": "মুছুন"
+    "clearCart": "মুছুন",
+    "draftsTitle": "ড্রাফট বিল ({{count}})",
+    "draftLabel": "ড্রাফট #{{num}}",
+    "tapToOpenDraft": "পুরো বিল দেখতে ট্যাপ করুন",
+    "noDrafts": "এই মুহূর্তে কোনো ড্রাফট বিল নেই। শুরু করতে নিচের 'নতুন বিল' বাটনে ট্যাপ করুন।",
+    "confirmDeleteDraft": "এই ড্রাফট বিলটি মুছে ফেলবেন?",
+    "backToDrafts": "সব বিল"
   },
   "khata": {
     "title": "ডিজিটাল বাকি খাতা",

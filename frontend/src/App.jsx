@@ -63,26 +63,17 @@ import Mahajan from './pages/Mahajan';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 
-const EMPTY_BILL_DRAFT = {
-  cart: [],
-  showPaymentStep: false,
-  payMode: 'cash',
-  customerId: '',
-  splitCash: '',
-  splitUpi: '',
-  splitBaki: '',
-};
-
-function loadBillDraft(shopId) {
-  if (!shopId || typeof window === 'undefined') return EMPTY_BILL_DRAFT;
+function loadBillDrafts(shopId) {
+  if (!shopId || typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(`gramin_bill_draft_${shopId}`);
-    if (!raw) return EMPTY_BILL_DRAFT;
+    const raw = localStorage.getItem(`gramin_bill_drafts_${shopId}`);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.cart)) return EMPTY_BILL_DRAFT;
-    return { ...EMPTY_BILL_DRAFT, ...parsed };
+    return Array.isArray(parsed)
+      ? parsed.filter((d) => d && d.id && Array.isArray(d.cart) && d.cart.length > 0)
+      : [];
   } catch {
-    return EMPTY_BILL_DRAFT;
+    return [];
   }
 }
 
@@ -160,35 +151,50 @@ export default function App() {
   });
 
   const shopId = user?.id || null;
-  const [billDraft, setBillDraft] = useState(EMPTY_BILL_DRAFT);
+  const [billDrafts, setBillDrafts] = useState([]);
+  const [activeDraftId, setActiveDraftId] = useState(null);
 
   useEffect(() => {
-    setBillDraft(loadBillDraft(shopId));
+    setBillDrafts(loadBillDrafts(shopId));
+    setActiveDraftId(null);
   }, [shopId]);
 
   useEffect(() => {
     if (!shopId || typeof window === 'undefined') return;
     try {
-      if (billDraft.cart.length === 0 && !billDraft.customerId) {
-        localStorage.removeItem(`gramin_bill_draft_${shopId}`);
+      if (billDrafts.length === 0) {
+        localStorage.removeItem(`gramin_bill_drafts_${shopId}`);
       } else {
-        localStorage.setItem(`gramin_bill_draft_${shopId}`, JSON.stringify(billDraft));
+        localStorage.setItem(`gramin_bill_drafts_${shopId}`, JSON.stringify(billDrafts));
       }
     } catch {
       // ignore storage errors
     }
-  }, [shopId, billDraft]);
+  }, [shopId, billDrafts]);
 
-  const clearBillDraft = useCallback(() => {
-    setBillDraft(EMPTY_BILL_DRAFT);
-    if (shopId && typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem(`gramin_bill_draft_${shopId}`);
-      } catch {
-        // ignore storage errors
+  const handleSaveBillDraft = useCallback((draft) => {
+    if (!draft?.id) return;
+    setBillDrafts((prev) => {
+      const hasItems = Array.isArray(draft.cart) && draft.cart.length > 0;
+      if (!hasItems) {
+        return prev.filter((d) => d.id !== draft.id);
       }
-    }
-  }, [shopId]);
+      const nextDraft = {
+        ...draft,
+        createdAt: draft.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const exists = prev.some((d) => d.id === draft.id);
+      return exists
+        ? prev.map((d) => (d.id === draft.id ? nextDraft : d))
+        : [nextDraft, ...prev];
+    });
+  }, []);
+
+  const handleDeleteBillDraft = useCallback((draftId) => {
+    setBillDrafts((prev) => prev.filter((d) => d.id !== draftId));
+    setActiveDraftId((curr) => (curr === draftId ? null : curr));
+  }, []);
 
   const contextRef = useRef({ shopId: null, onSynced: null });
   const pendingEntryPromptRef = useRef(false);
@@ -573,16 +579,24 @@ export default function App() {
       supplierTransactions: [],
       expenses: [],
     });
-    setBillDraft(EMPTY_BILL_DRAFT);
+    setBillDrafts([]);
+    setActiveDraftId(null);
     setActiveTab('dashboard');
   };
 
   const handleNavigate = (tab, options = {}) => {
+    // Collapses any active bill into its saved draft capsule when leaving Billing
+    if (activeTab === 'billing' && tab !== 'billing') {
+      setActiveDraftId(null);
+    }
     if (tab === 'inventory') {
       if (options.filter) setInventoryFilter(options.filter);
       if (options.addBarcode) setInventoryAddBarcode(options.addBarcode);
     }
     if (tab === 'billing') {
+      if (!options.keepActiveDraft) {
+        setActiveDraftId(null);
+      }
       setBillingInitialMode(options.openHistory ? 'history' : 'pos');
     }
     setActiveTab(tab);
@@ -631,7 +645,7 @@ export default function App() {
         shop={bundle.shop}
         activeTab={activeTab}
         syncState={syncState}
-        billCartCount={billDraft.cart.length}
+        billCartCount={billDrafts.length}
         onNavigate={(tab) => handleNavigate(tab)}
         onSyncNow={handleSyncNow}
         onLogout={handleLogout}
@@ -674,9 +688,11 @@ export default function App() {
               customers={bundle.customers}
               bills={bundle.bills}
               billItems={bundle.billItems}
-              billDraft={billDraft}
-              onUpdateBillDraft={setBillDraft}
-              onClearBillDraft={clearBillDraft}
+              billDrafts={billDrafts}
+              activeDraftId={activeDraftId}
+              onSelectDraftId={setActiveDraftId}
+              onSaveBillDraft={handleSaveBillDraft}
+              onDeleteBillDraft={handleDeleteBillDraft}
               initialMode={billingInitialMode}
               onClearInitialMode={() => setBillingInitialMode(null)}
               onCreateBill={async (payload) => {
@@ -853,7 +869,7 @@ export default function App() {
 
       <BottomNav
         activeTab={activeTab}
-        billCartCount={billDraft.cart.length}
+        billCartCount={billDrafts.length}
         onNavigate={(tab) => handleNavigate(tab)}
       />
     </div>

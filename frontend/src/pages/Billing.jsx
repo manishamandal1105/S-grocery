@@ -26,6 +26,8 @@ import {
   ScanBarcode,
   Volume2,
   VolumeX,
+  FilePlus2,
+  Clock,
 } from 'lucide-react';
 import LooseItemCalc from '../components/LooseItemCalc';
 import UpiQrModal from '../components/UpiQrModal';
@@ -74,15 +76,37 @@ function VoiceToggleButton({ enabled, onToggle, labelOn, labelOff, compact = fal
   );
 }
 
+function createNewEmptyDraft(id) {
+  return {
+    id,
+    cart: [],
+    showPaymentStep: false,
+    payMode: 'cash',
+    customerId: '',
+    splitCash: '',
+    splitUpi: '',
+    splitBaki: '',
+  };
+}
+
+function generateDraftId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export default function Billing({
   shop,
   products = [],
   customers = [],
   bills = [],
   billItems = [],
-  billDraft,
-  onUpdateBillDraft,
-  onClearBillDraft,
+  billDrafts = [],
+  activeDraftId = null,
+  onSelectDraftId,
+  onSaveBillDraft,
+  onDeleteBillDraft,
   initialMode = null,
   onClearInitialMode,
   onCreateBill,
@@ -92,17 +116,46 @@ export default function Billing({
 }) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
-  const [localDraft, setLocalDraft] = useState({
-    cart: [],
-    showPaymentStep: false,
-    payMode: 'cash',
-    customerId: '',
-    splitCash: '',
-    splitUpi: '',
-    splitBaki: '',
-  });
-  const activeDraft = billDraft || localDraft;
-  const setActiveDraft = onUpdateBillDraft || setLocalDraft;
+  const [topTab, setTopTab] = useState('bill'); // 'bill' | 'history'
+  const [posMobileStep, setPosMobileStep] = useState('items'); // 'items' | 'cart'
+  const [localDrafts, setLocalDrafts] = useState([]);
+  const [localActiveDraftId, setLocalActiveDraftId] = useState(null);
+  const [pendingEmptyDraft, setPendingEmptyDraft] = useState(null);
+
+  const drafts = onSaveBillDraft ? billDrafts : localDrafts;
+  const currentDraftId = onSelectDraftId ? activeDraftId : localActiveDraftId;
+  const selectDraftId = onSelectDraftId || setLocalActiveDraftId;
+
+  const saveDraftRecord = (draft) => {
+    if (onSaveBillDraft) {
+      onSaveBillDraft(draft);
+    } else {
+      setLocalDrafts((prev) => {
+        if (!draft.cart?.length) return prev.filter((d) => d.id !== draft.id);
+        const nextDraft = { ...draft, updatedAt: new Date().toISOString() };
+        const exists = prev.some((d) => d.id === draft.id);
+        return exists ? prev.map((d) => (d.id === draft.id ? nextDraft : d)) : [nextDraft, ...prev];
+      });
+    }
+  };
+
+  const deleteDraftRecord = (id) => {
+    if (onDeleteBillDraft) {
+      onDeleteBillDraft(id);
+    } else {
+      setLocalDrafts((prev) => prev.filter((d) => d.id !== id));
+      setLocalActiveDraftId((curr) => (curr === id ? null : curr));
+    }
+  };
+
+  const activeDraft = useMemo(() => {
+    if (!currentDraftId) return createNewEmptyDraft('');
+    const fromStore = drafts.find((d) => d.id === currentDraftId);
+    if (fromStore) return fromStore;
+    if (pendingEmptyDraft && pendingEmptyDraft.id === currentDraftId) return pendingEmptyDraft;
+    return createNewEmptyDraft(currentDraftId);
+  }, [currentDraftId, drafts, pendingEmptyDraft]);
+
   const cart = activeDraft.cart;
   const showPaymentStep = activeDraft.showPaymentStep;
   const payMode = activeDraft.payMode;
@@ -112,11 +165,14 @@ export default function Billing({
   const splitBaki = activeDraft.splitBaki;
 
   const updateDraft = (patchOrFn) => {
-    setActiveDraft((prev) => {
-      const base = prev || localDraft;
-      const patch = typeof patchOrFn === 'function' ? patchOrFn(base) : patchOrFn;
-      return { ...base, ...patch };
-    });
+    const base = activeDraft;
+    const patch = typeof patchOrFn === 'function' ? patchOrFn(base) : patchOrFn;
+    const next = { ...base, ...patch, id: base.id || currentDraftId || generateDraftId() };
+    if (!currentDraftId) {
+      selectDraftId(next.id);
+    }
+    setPendingEmptyDraft(next);
+    saveDraftRecord(next);
   };
   const setCart = (updater) =>
     updateDraft((prev) => ({
@@ -129,9 +185,29 @@ export default function Billing({
   const setSplitUpi = (val) => updateDraft({ splitUpi: val });
   const setSplitBaki = (val) => updateDraft({ splitBaki: val });
 
+  const handleStartNewBill = () => {
+    const newId = generateDraftId();
+    const fresh = createNewEmptyDraft(newId);
+    setPendingEmptyDraft(fresh);
+    selectDraftId(newId);
+    setTopTab('bill');
+    setPosMobileStep('items');
+    setSearch('');
+    setError('');
+    setLastAddedName('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenDraftCapsule = (draftId) => {
+    setPendingEmptyDraft(null);
+    selectDraftId(draftId);
+    setTopTab('bill');
+    setPosMobileStep('cart');
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const [looseProduct, setLooseProduct] = useState(null);
-  const [mobileView, setMobileView] = useState('cart'); // 'cart' | 'items' | 'history'
-  const [desktopMode, setDesktopMode] = useState('pos'); // 'pos' | 'history'
   const [lastAddedName, setLastAddedName] = useState('');
   const [showScanner, setShowScanner] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
@@ -155,12 +231,10 @@ export default function Billing({
 
   useEffect(() => {
     if (initialMode === 'history') {
-      setMobileView('history');
-      setDesktopMode('history');
+      setTopTab('history');
       if (onClearInitialMode) onClearInitialMode();
     } else if (initialMode === 'pos') {
-      setMobileView('cart');
-      setDesktopMode('pos');
+      setTopTab('bill');
       if (onClearInitialMode) onClearInitialMode();
     }
   }, [initialMode, onClearInitialMode]);
@@ -479,20 +553,12 @@ export default function Billing({
       setPendingPayment(null);
       stopSpeaking();
       setIsSpeakingBill(false);
-      if (onClearBillDraft) {
-        onClearBillDraft();
-      } else {
-        updateDraft({
-          cart: [],
-          showPaymentStep: false,
-          payMode: 'cash',
-          customerId: '',
-          splitCash: '',
-          splitUpi: '',
-          splitBaki: '',
-        });
+      if (currentDraftId) {
+        deleteDraftRecord(currentDraftId);
       }
-      setMobileView('cart');
+      setPendingEmptyDraft(null);
+      selectDraftId(null);
+      setPosMobileStep('items');
       setLastAddedName('');
     } catch (err) {
       setError(err.message || 'Failed to save bill');
@@ -607,91 +673,192 @@ export default function Billing({
     );
   }
 
-  return (
-    <div
-      className={
-        mobileView === 'cart' || (cart.length > 0 && mobileView === 'items')
-          ? 'pb-24 lg:pb-0'
-          : ''
-      }
-    >
-      {/* Mobile 2-Tab Switcher (Bill & History) */}
-      <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-stone-200/80 p-1 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileView('cart')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
-            mobileView === 'cart' || mobileView === 'items'
-              ? 'bg-white text-emerald-800 shadow-sm'
-              : 'text-stone-600'
-          }`}
-        >
-          <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">
-            {t('billing.tabBill', { count: cart.length })}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileView('history')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
-            mobileView === 'history'
-              ? 'bg-white text-emerald-800 shadow-sm'
-              : 'text-stone-600'
-          }`}
-        >
-          <History className="h-3.5 w-3.5 shrink-0" />
-          <span>{t('billing.tabHistory', { count: historyCounts.today })}</span>
-        </button>
-      </div>
+  const isEditingBill = topTab === 'bill' && Boolean(currentDraftId);
+  const activeCustomerObj =
+    customerId && customerId !== 'walk_in' ? customerMap.get(customerId) : null;
 
-      {/* Desktop View Switcher (New Bill POS vs Bill History) */}
-      <div className="mb-4 hidden lg:flex items-center justify-between">
-        <div className="grid w-80 grid-cols-2 gap-1.5 rounded-2xl bg-stone-200/80 p-1">
+  return (
+    <div className="pb-24">
+      {/* Unified 2-Tab Switcher (Bill & History) for Mobile & Desktop */}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="grid w-full max-w-sm grid-cols-2 gap-1.5 rounded-2xl bg-stone-200/80 p-1">
           <button
             type="button"
-            onClick={() => setDesktopMode('pos')}
-            className={`rounded-xl py-2 text-xs font-extrabold transition ${
-              desktopMode === 'pos' ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'
-            }`}
-          >
-            {t('billing.posMode')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setDesktopMode('history')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
-              desktopMode === 'history'
+            onClick={() => {
+              setTopTab('bill');
+              selectDraftId(null);
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
+              topTab === 'bill'
                 ? 'bg-white text-emerald-800 shadow-sm'
                 : 'text-stone-600'
             }`}
           >
-            <History className="h-3.5 w-3.5" />
-            <span>{t('billing.historyMode', { count: historyCounts.today })}</span>
+            <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {t('billing.tabBill', { count: drafts.length })}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTopTab('history');
+              selectDraftId(null);
+            }}
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
+              topTab === 'history'
+                ? 'bg-white text-emerald-800 shadow-sm'
+                : 'text-stone-600'
+            }`}
+          >
+            <History className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('billing.tabHistory', { count: historyCounts.today })}</span>
           </button>
         </div>
+
+        {isEditingBill && (
+          <button
+            type="button"
+            onClick={() => selectDraftId(null)}
+            className="hidden sm:flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-extrabold text-stone-700 shadow-sm hover:bg-stone-50 active:scale-95"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>{t('billing.backToDrafts')}</span>
+          </button>
+        )}
       </div>
 
-      <div
-        className={`grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start ${
-          desktopMode === 'history' ? 'lg:hidden' : ''
-        } ${mobileView === 'history' ? 'hidden lg:grid' : ''}`}
-      >
+      {/* Bill Tab Home: Saved Draft Capsules + Floating Round Icon New Bill Button */}
+      {topTab === 'bill' && !currentDraftId && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
+              {t('billing.draftsTitle', { count: drafts.length })}
+            </h2>
+          </div>
+
+          {drafts.length === 0 ? (
+            <div className="rounded-3xl bg-white p-8 text-center shadow-card">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                <Receipt className="h-7 w-7" />
+              </div>
+              <p className="mt-3 text-xs font-semibold text-stone-500">
+                {t('billing.noDrafts')}
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {drafts.map((draft, idx) => {
+                const draftCust =
+                  draft.customerId && draft.customerId !== 'walk_in'
+                    ? customerMap.get(draft.customerId)
+                    : null;
+                const draftTotal = (draft.cart || []).reduce(
+                  (sum, it) => sum + Number(it.subtotal || 0),
+                  0
+                );
+                const itemNamesPreview = (draft.cart || [])
+                  .slice(0, 2)
+                  .map((it) => it.product_name)
+                  .join(', ');
+                const extraCount = Math.max(0, (draft.cart || []).length - 2);
+                const title = draftCust
+                  ? draftCust.name
+                  : t('billing.draftLabel', { num: drafts.length - idx });
+
+                return (
+                  <div
+                    key={draft.id}
+                    className="group flex items-center justify-between gap-2 rounded-full border border-emerald-200 bg-white py-2 pl-3 pr-2 shadow-card transition hover:border-emerald-400 sm:min-w-[300px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDraftCapsule(draft.id)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.99]"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+                        <Receipt className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-extrabold text-stone-900">
+                            {title}
+                          </span>
+                          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            {t('billing.itemsCount', { count: (draft.cart || []).length })}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] text-stone-500">
+                          {itemNamesPreview}
+                          {extraCount > 0 ? ` +${extraCount}` : ''}
+                          {draft.updatedAt && (
+                            <span className="ml-1.5 inline-flex items-center gap-0.5 text-stone-400">
+                              • <Clock className="inline h-2.5 w-2.5" />{' '}
+                              {new Date(draft.updatedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <span className="shrink-0 pr-1 text-sm font-extrabold text-emerald-700">
+                        {formatINR(draftTotal, 2)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(t('billing.confirmDeleteDraft'))) {
+                          deleteDraftRecord(draft.id);
+                        }
+                      }}
+                      aria-label={t('common.delete')}
+                      title={t('common.delete')}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-500 hover:bg-red-100 hover:text-red-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Active POS Bill Editor (Opened via New Bill button or clicking a Draft Capsule) */}
+      {isEditingBill && (
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
         {/* Left Side: Search & Product Catalog */}
-        <div className={`space-y-4 lg:col-span-7 ${mobileView === 'items' ? 'block' : 'hidden lg:block'}`}>
-          {/* Mobile Back-to-Bill Header when inside New Bill (Add Items) interface */}
+        <div className={`space-y-4 lg:col-span-7 ${posMobileStep === 'items' ? 'block' : 'hidden lg:block'}`}>
+          {/* Mobile Back-to-Bill / Drafts Header */}
           <div className="flex items-center justify-between lg:hidden">
             <button
               type="button"
-              onClick={() => setMobileView('cart')}
+              onClick={() => {
+                if (cart.length > 0) {
+                  setPosMobileStep('cart');
+                } else {
+                  selectDraftId(null);
+                }
+              }}
               className="flex items-center gap-1.5 rounded-xl bg-stone-200/80 px-3 py-1.5 text-xs font-extrabold text-stone-800 active:scale-95"
             >
               <ChevronLeft className="h-4 w-4" />
-              <span>{t('billing.backToBill')}</span>
+              <span>{cart.length > 0 ? t('billing.backToBill') : t('billing.backToDrafts')}</span>
             </button>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
-              {t('billing.itemsCount', { count: cart.length })}
-            </span>
+            <div className="flex items-center gap-2">
+              {activeCustomerObj && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+                  {activeCustomerObj.name}
+                </span>
+              )}
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                {t('billing.itemsCount', { count: cart.length })}
+              </span>
+            </div>
           </div>
 
           {/* Search Bar + Mic (Voice Search) + Camera Barcode Scan Button */}
@@ -864,43 +1031,40 @@ export default function Billing({
         {/* Right Side: Cart & Checkout (Sticky on Desktop, Dedicated View on Mobile) */}
         <section
           className={`rounded-3xl bg-white p-4 sm:p-5 shadow-card lg:col-span-5 lg:sticky lg:top-20 ${
-            mobileView === 'cart' ? 'block' : 'hidden lg:block'
+            posMobileStep === 'cart' ? 'block' : 'hidden lg:block'
           }`}
         >
           <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => selectDraftId(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-100 text-stone-700 lg:hidden"
+                aria-label={t('billing.backToDrafts')}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
               <ShoppingBag className="h-5 w-5 text-emerald-700" />
               <h2 className="text-sm font-extrabold text-stone-900">{t('billing.cart')}</h2>
             </div>
             <div className="flex items-center gap-2">
-              {cart.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setMobileView('items')}
-                  className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 lg:hidden"
-                >
-                  {t('billing.addMoreItems')}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setPosMobileStep('items')}
+                className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 lg:hidden"
+              >
+                {t('billing.addMoreItems')}
+              </button>
               {cart.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     stopSpeaking();
                     setIsSpeakingBill(false);
-                    if (onClearBillDraft) {
-                      onClearBillDraft();
-                    } else {
-                      updateDraft({
-                        cart: [],
-                        showPaymentStep: false,
-                        payMode: 'cash',
-                        customerId: '',
-                        splitCash: '',
-                        splitUpi: '',
-                        splitBaki: '',
-                      });
+                    if (currentDraftId) {
+                      deleteDraftRecord(currentDraftId);
                     }
+                    setPendingEmptyDraft(null);
                     setLastAddedName('');
                     setError('');
                   }}
@@ -965,6 +1129,41 @@ export default function Billing({
               <span className="text-2xl font-extrabold text-emerald-800">
                 {formatINR(totalAmount, 2)}
               </span>
+            </div>
+
+            {/* Customer Selector (available immediately so drafts can be tagged by customer) */}
+            <div className="mt-3">
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-stone-600">
+                  {t('billing.selectCustomer')}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowAddCustomer(true)}
+                  className="flex items-center gap-1 text-xs font-bold text-emerald-700"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>{t('billing.addCustomerQuick')}</span>
+                </button>
+              </div>
+              <select
+                value={customerId}
+                onChange={(e) => {
+                  setCustomerId(e.target.value);
+                  setError('');
+                }}
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-800 focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="" disabled hidden>
+                  {t('billing.chooseCustomer')}
+                </option>
+                <option value="walk_in">{t('dashboard.walkIn')}</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.phone}) {Number(c.current_baki) > 0 ? `- Baki ₹${c.current_baki}` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Step 1: Proceed to Payment + Voice Toggle OR Step 2: Payment Modes & Save */}
@@ -1177,41 +1376,6 @@ export default function Billing({
               );
             })()}
 
-            {/* Customer Selector */}
-            <div className="mt-3">
-              <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs font-bold text-stone-600">
-                  {t('billing.selectCustomer')}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowAddCustomer(true)}
-                  className="flex items-center gap-1 text-xs font-bold text-emerald-700"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>{t('billing.addCustomerQuick')}</span>
-                </button>
-              </div>
-              <select
-                value={customerId}
-                onChange={(e) => {
-                  setCustomerId(e.target.value);
-                  setError('');
-                }}
-                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-800 focus:border-emerald-600 focus:outline-none"
-              >
-                <option value="" disabled hidden>
-                  {t('billing.chooseCustomer')}
-                </option>
-                <option value="walk_in">{t('dashboard.walkIn')}</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.phone}) {Number(c.current_baki) > 0 ? `- Baki ₹${c.current_baki}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {error && (
               <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
                 {error}
@@ -1242,18 +1406,11 @@ export default function Billing({
         )}
       </section>
       </div>
+      )}
 
-      {/* Bill History Section (Mobile Tab 3 or Desktop History Mode) */}
-      {(mobileView === 'history' || desktopMode === 'history') && (
-        <section
-          className={`space-y-4 ${
-            mobileView === 'history' && desktopMode !== 'history'
-              ? 'block lg:hidden'
-              : mobileView !== 'history' && desktopMode === 'history'
-              ? 'hidden lg:block'
-              : 'block'
-          }`}
-        >
+      {/* Bill History Section */}
+      {topTab === 'history' && (
+        <section className="space-y-4">
           {/* Period Filter Pills + Summary */}
           <div className="flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
             <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -1463,30 +1620,32 @@ export default function Billing({
         </section>
       )}
 
-      {/* Floating Circular New Bill Button at bottom of Bill View (Mobile) */}
-      {mobileView === 'cart' && (
-        <div className="fixed bottom-[76px] right-4 z-30 lg:hidden">
+      {/* Floating Round Icon New Bill Button (Both Mobile & Desktop on Bill Drafts View) */}
+      {topTab === 'bill' && !currentDraftId && (
+        <div className="fixed bottom-[76px] right-4 md:bottom-7 md:right-8 z-30">
           <button
             type="button"
-            onClick={() => {
-              setMobileView('items');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-3.5 text-sm font-extrabold text-white shadow-2xl ring-2 ring-emerald-300/60 hover:bg-emerald-800 active:scale-95"
+            onClick={handleStartNewBill}
+            aria-label={t('billing.newBillBtn')}
+            className="group flex flex-col items-center gap-1 active:scale-95"
           >
-            <Plus className="h-5 w-5 text-amber-300" />
-            <span>{t('billing.newBillBtn')}</span>
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xl ring-4 ring-emerald-400/35 transition group-hover:bg-emerald-800">
+              <FilePlus2 className="h-6 w-6 text-amber-300" />
+            </span>
+            <span className="rounded-full bg-stone-900/90 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow">
+              {t('billing.newBillBtn')}
+            </span>
           </button>
         </div>
       )}
 
       {/* Sticky Floating Mobile Cart Bar (always visible while adding items on mobile) */}
-      {mobileView === 'items' && cart.length > 0 && (
+      {isEditingBill && posMobileStep === 'items' && cart.length > 0 && (
         <div className="fixed bottom-[70px] inset-x-3 z-30 lg:hidden">
           <button
             type="button"
             onClick={() => {
-              setMobileView('cart');
+              setPosMobileStep('cart');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="flex w-full items-center justify-between rounded-2xl bg-emerald-800 px-4 py-3 text-white shadow-xl ring-2 ring-emerald-400/40 active:scale-[0.99]"
