@@ -1,8 +1,14 @@
-export function formatINR(amount, decimals = 0) {
-  const num = Number(amount || 0);
+export function formatINR(amount, decimals = null) {
+  const num = Number(Number(amount || 0).toFixed(2));
+  if (decimals !== null && decimals !== undefined) {
+    return `₹${num.toLocaleString('en-IN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })}`;
+  }
   return `₹${num.toLocaleString('en-IN', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   })}`;
 }
 

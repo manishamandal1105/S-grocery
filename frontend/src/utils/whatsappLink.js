@@ -17,7 +17,8 @@ export function sanitizeIndianPhone(phone) {
  */
 export function buildTagadaLink({ phone, customerName, amount, shopName, upiId, lang = 'en' }) {
   const cleanPhone = sanitizeIndianPhone(phone);
-  const amtText = Number(amount || 0).toFixed(0);
+  const rawAmt = Number(Number(amount || 0).toFixed(2));
+  const amtText = Number.isInteger(rawAmt) ? rawAmt.toFixed(0) : String(rawAmt);
   const shop = shopName || 'Gramin Dokan';
 
   let message = '';

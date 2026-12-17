@@ -63,6 +63,29 @@ import Mahajan from './pages/Mahajan';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 
+const EMPTY_BILL_DRAFT = {
+  cart: [],
+  showPaymentStep: false,
+  payMode: 'cash',
+  customerId: '',
+  splitCash: '',
+  splitUpi: '',
+  splitBaki: '',
+};
+
+function loadBillDraft(shopId) {
+  if (!shopId || typeof window === 'undefined') return EMPTY_BILL_DRAFT;
+  try {
+    const raw = localStorage.getItem(`gramin_bill_draft_${shopId}`);
+    if (!raw) return EMPTY_BILL_DRAFT;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.cart)) return EMPTY_BILL_DRAFT;
+    return { ...EMPTY_BILL_DRAFT, ...parsed };
+  } catch {
+    return EMPTY_BILL_DRAFT;
+  }
+}
+
 export default function App() {
   const { t } = useTranslation();
 
@@ -137,6 +160,36 @@ export default function App() {
   });
 
   const shopId = user?.id || null;
+  const [billDraft, setBillDraft] = useState(EMPTY_BILL_DRAFT);
+
+  useEffect(() => {
+    setBillDraft(loadBillDraft(shopId));
+  }, [shopId]);
+
+  useEffect(() => {
+    if (!shopId || typeof window === 'undefined') return;
+    try {
+      if (billDraft.cart.length === 0 && !billDraft.customerId) {
+        localStorage.removeItem(`gramin_bill_draft_${shopId}`);
+      } else {
+        localStorage.setItem(`gramin_bill_draft_${shopId}`, JSON.stringify(billDraft));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [shopId, billDraft]);
+
+  const clearBillDraft = useCallback(() => {
+    setBillDraft(EMPTY_BILL_DRAFT);
+    if (shopId && typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(`gramin_bill_draft_${shopId}`);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [shopId]);
+
   const contextRef = useRef({ shopId: null, onSynced: null });
   const pendingEntryPromptRef = useRef(false);
 
@@ -520,6 +573,7 @@ export default function App() {
       supplierTransactions: [],
       expenses: [],
     });
+    setBillDraft(EMPTY_BILL_DRAFT);
     setActiveTab('dashboard');
   };
 
@@ -577,6 +631,7 @@ export default function App() {
         shop={bundle.shop}
         activeTab={activeTab}
         syncState={syncState}
+        billCartCount={billDraft.cart.length}
         onNavigate={(tab) => handleNavigate(tab)}
         onSyncNow={handleSyncNow}
         onLogout={handleLogout}
@@ -619,6 +674,9 @@ export default function App() {
               customers={bundle.customers}
               bills={bundle.bills}
               billItems={bundle.billItems}
+              billDraft={billDraft}
+              onUpdateBillDraft={setBillDraft}
+              onClearBillDraft={clearBillDraft}
               initialMode={billingInitialMode}
               onClearInitialMode={() => setBillingInitialMode(null)}
               onCreateBill={async (payload) => {
@@ -793,7 +851,11 @@ export default function App() {
         onTestPush={handleTestPush}
       />
 
-      <BottomNav activeTab={activeTab} onNavigate={(tab) => handleNavigate(tab)} />
+      <BottomNav
+        activeTab={activeTab}
+        billCartCount={billDraft.cart.length}
+        onNavigate={(tab) => handleNavigate(tab)}
+      />
     </div>
   );
 }

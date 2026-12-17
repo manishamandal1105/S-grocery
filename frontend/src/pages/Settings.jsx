@@ -50,6 +50,20 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
         folder: 'shop',
       });
       setImageUrl(publicUrl);
+      const effShopName = shopName.trim() || shop?.shop_name || '';
+      const effOwnerName = ownerName.trim() || shop?.owner_name || '';
+      if (effShopName && effOwnerName && onSaveShop) {
+        await onSaveShop({
+          shop_name: effShopName,
+          owner_name: effOwnerName,
+          phone: phone.trim(),
+          upi_id: upiId.trim(),
+          image_url: publicUrl,
+          language: i18n.language || 'en',
+        });
+        setSavedToast(true);
+        setTimeout(() => setSavedToast(false), 2500);
+      }
     } catch (err) {
       setUploadError(err.message || 'Could not upload shop image');
     } finally {
@@ -104,7 +118,12 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
         <div className="mb-4 flex items-center gap-2.5 border-b border-stone-100 pb-3">
           <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-emerald-50 text-emerald-700">
             {imageUrl ? (
-              <img src={imageUrl} alt={shopName} className="h-full w-full object-cover" />
+              <img
+                src={imageUrl}
+                alt={shopName}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
             ) : (
               <Store className="h-5 w-5" />
             )}
@@ -191,7 +210,12 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
             <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-3">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
                 {imageUrl ? (
-                  <img src={imageUrl} alt="Shop" className="h-full w-full object-cover" />
+                  <img
+                    src={imageUrl}
+                    alt="Shop"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <Store className="h-7 w-7 text-stone-400" />
                 )}
@@ -219,7 +243,21 @@ export default function Settings({ shopId, shop, theme = 'light', onSetTheme, on
                 {imageUrl && (
                   <button
                     type="button"
-                    onClick={() => setImageUrl('')}
+                    onClick={async () => {
+                      setImageUrl('');
+                      const effShopName = shopName.trim() || shop?.shop_name || '';
+                      const effOwnerName = ownerName.trim() || shop?.owner_name || '';
+                      if (effShopName && effOwnerName && onSaveShop) {
+                        await onSaveShop({
+                          shop_name: effShopName,
+                          owner_name: effOwnerName,
+                          phone: phone.trim(),
+                          upi_id: upiId.trim(),
+                          image_url: null,
+                          language: i18n.language || 'en',
+                        });
+                      }
+                    }}
                     className="flex items-center gap-1 rounded-xl border border-red-200 bg-white px-2.5 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

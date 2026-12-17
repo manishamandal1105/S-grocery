@@ -10,7 +10,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 @router.get("/summary")
 async def get_profit_loss_summary(
-    period: str = Query(default="month", pattern="^(today|week|month)$"),
+    period: str = Query(default="today", pattern="^(today|week|month)$"),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
     now_ist = datetime.now(IST)

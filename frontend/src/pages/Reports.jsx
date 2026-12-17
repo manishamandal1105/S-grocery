@@ -13,7 +13,7 @@ export default function Reports({
   expenses = [],
 }) {
   const { t } = useTranslation();
-  const [period, setPeriod] = useState('month'); // 'today' | 'week' | 'month'
+  const [period, setPeriod] = useState('today'); // 'today' | 'week' | 'month'
 
   const { filteredBills, filteredExpenses, periodLabel } = useMemo(() => {
     const now = new Date();

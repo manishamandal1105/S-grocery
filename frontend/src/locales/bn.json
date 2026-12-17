@@ -159,7 +159,8 @@
     "speakingNow": "বলছে...",
     "showingLimitedItems": "{{total}}টির মধ্যে {{shown}}টি জিনিস দেখাচ্ছে। খুঁজুন বা সব দেখুন।",
     "showAllItems": "সব দেখুন ({{total}})",
-    "outOfStockAddedWarning": "স্টক শূন্য থাকা জিনিস ({{name}}) যোগ হয়েছে — স্টক মাইনাস হবে।"
+    "outOfStockAddedWarning": "স্টক শূন্য থাকা জিনিস ({{name}}) যোগ হয়েছে — স্টক মাইনাস হবে।",
+    "clearCart": "মুছুন"
   },
   "khata": {
     "title": "ডিজিটাল বাকি খাতা",

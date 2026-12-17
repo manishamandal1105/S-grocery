@@ -80,6 +80,9 @@ export default function Billing({
   customers = [],
   bills = [],
   billItems = [],
+  billDraft,
+  onUpdateBillDraft,
+  onClearBillDraft,
   initialMode = null,
   onClearInitialMode,
   onCreateBill,
@@ -89,7 +92,43 @@ export default function Billing({
 }) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
-  const [cart, setCart] = useState([]);
+  const [localDraft, setLocalDraft] = useState({
+    cart: [],
+    showPaymentStep: false,
+    payMode: 'cash',
+    customerId: '',
+    splitCash: '',
+    splitUpi: '',
+    splitBaki: '',
+  });
+  const activeDraft = billDraft || localDraft;
+  const setActiveDraft = onUpdateBillDraft || setLocalDraft;
+  const cart = activeDraft.cart;
+  const showPaymentStep = activeDraft.showPaymentStep;
+  const payMode = activeDraft.payMode;
+  const customerId = activeDraft.customerId;
+  const splitCash = activeDraft.splitCash;
+  const splitUpi = activeDraft.splitUpi;
+  const splitBaki = activeDraft.splitBaki;
+
+  const updateDraft = (patchOrFn) => {
+    setActiveDraft((prev) => {
+      const base = prev || localDraft;
+      const patch = typeof patchOrFn === 'function' ? patchOrFn(base) : patchOrFn;
+      return { ...base, ...patch };
+    });
+  };
+  const setCart = (updater) =>
+    updateDraft((prev) => ({
+      cart: typeof updater === 'function' ? updater(prev.cart) : updater,
+    }));
+  const setShowPaymentStep = (val) => updateDraft({ showPaymentStep: val });
+  const setPayMode = (val) => updateDraft({ payMode: val });
+  const setCustomerId = (val) => updateDraft({ customerId: val });
+  const setSplitCash = (val) => updateDraft({ splitCash: val });
+  const setSplitUpi = (val) => updateDraft({ splitUpi: val });
+  const setSplitBaki = (val) => updateDraft({ splitBaki: val });
+
   const [looseProduct, setLooseProduct] = useState(null);
   const [mobileView, setMobileView] = useState('items'); // 'items' | 'cart' | 'history'
   const [desktopMode, setDesktopMode] = useState('pos'); // 'pos' | 'history'
@@ -127,7 +166,6 @@ export default function Billing({
   }, [initialMode, onClearInitialMode]);
 
   // Payment state
-  const [showPaymentStep, setShowPaymentStep] = useState(false);
   const [voiceReadoutEnabled, setVoiceReadoutEnabled] = useState(() => {
     try {
       return localStorage.getItem('gramin_bill_voice_enabled') !== 'false';
@@ -137,11 +175,6 @@ export default function Billing({
   });
   const [isSpeakingBill, setIsSpeakingBill] = useState(false);
   const speechSupported = useMemo(() => isSpeechSupported(), []);
-  const [payMode, setPayMode] = useState('cash'); // 'cash' | 'upi' | 'baki' | 'split'
-  const [customerId, setCustomerId] = useState('');
-  const [splitCash, setSplitCash] = useState('');
-  const [splitUpi, setSplitUpi] = useState('');
-  const [splitBaki, setSplitBaki] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -444,14 +477,21 @@ export default function Billing({
       });
       setShowUpiModal(false);
       setPendingPayment(null);
-      setShowPaymentStep(false);
       stopSpeaking();
       setIsSpeakingBill(false);
-      setCart([]);
-      setSplitCash('');
-      setSplitUpi('');
-      setSplitBaki('');
-      setPayMode('cash');
+      if (onClearBillDraft) {
+        onClearBillDraft();
+      } else {
+        updateDraft({
+          cart: [],
+          showPaymentStep: false,
+          payMode: 'cash',
+          customerId: '',
+          splitCash: '',
+          splitUpi: '',
+          splitBaki: '',
+        });
+      }
       setMobileView('items');
       setLastAddedName('');
     } catch (err) {
@@ -838,6 +878,33 @@ export default function Billing({
               >
                 {t('billing.addMoreItems')}
               </button>
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setIsSpeakingBill(false);
+                    if (onClearBillDraft) {
+                      onClearBillDraft();
+                    } else {
+                      updateDraft({
+                        cart: [],
+                        showPaymentStep: false,
+                        payMode: 'cash',
+                        customerId: '',
+                        splitCash: '',
+                        splitUpi: '',
+                        splitBaki: '',
+                      });
+                    }
+                    setLastAddedName('');
+                    setError('');
+                  }}
+                  className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600 hover:bg-red-100"
+                >
+                  {t('billing.clearCart')}
+                </button>
+              )}
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                 {t('billing.itemsCount', { count: cart.length })}
               </span>
@@ -994,12 +1061,16 @@ export default function Billing({
                       key={mode.id}
                       type="button"
                       onClick={() => {
-                        setPayMode(mode.id);
                         setError('');
                         if (mode.id === 'split') {
-                          setSplitCash(String(Math.floor(totalAmount / 2)));
-                          setSplitUpi('0');
-                          setSplitBaki(String((totalAmount - Math.floor(totalAmount / 2)).toFixed(2)));
+                          updateDraft({
+                            payMode: mode.id,
+                            splitCash: String(Math.floor(totalAmount / 2)),
+                            splitUpi: '0',
+                            splitBaki: String((totalAmount - Math.floor(totalAmount / 2)).toFixed(2)),
+                          });
+                        } else {
+                          setPayMode(mode.id);
                         }
                       }}
                       className={`flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 text-[11px] font-bold transition ${
@@ -1038,7 +1109,7 @@ export default function Billing({
                       <input
                         type="number"
                         min="0"
-                        step="1"
+                        step="0.01"
                         inputMode="decimal"
                         value={splitCash}
                         onChange={(e) => {
@@ -1055,7 +1126,7 @@ export default function Billing({
                       <input
                         type="number"
                         min="0"
-                        step="1"
+                        step="0.01"
                         inputMode="decimal"
                         value={splitUpi}
                         onChange={(e) => {
@@ -1072,7 +1143,7 @@ export default function Billing({
                       <input
                         type="number"
                         min="0"
-                        step="1"
+                        step="0.01"
                         inputMode="decimal"
                         value={splitBaki}
                         onChange={(e) => {

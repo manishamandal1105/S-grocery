@@ -159,7 +159,8 @@
     "speakingNow": "Speaking...",
     "showingLimitedItems": "Showing {{shown}} of {{total}} items. Search or tap Show All.",
     "showAllItems": "Show All ({{total}})",
-    "outOfStockAddedWarning": "Added out-of-stock item ({{name}}) — stock will go negative."
+    "outOfStockAddedWarning": "Added out-of-stock item ({{name}}) — stock will go negative.",
+    "clearCart": "Clear"
   },
   "khata": {
     "title": "Customer Credit Ledger",

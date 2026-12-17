@@ -19,6 +19,7 @@ export default function Sidebar({
   shop,
   activeTab,
   syncState,
+  billCartCount = 0,
   onNavigate,
   onSyncNow,
   onLogout,
@@ -44,6 +45,7 @@ export default function Sidebar({
             <img
               src={shop.image_url}
               alt={shop.shop_name}
+              referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
             />
           ) : (
@@ -77,7 +79,12 @@ export default function Sidebar({
               }`}
             >
               <Icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-amber-300' : ''}`} />
-              <span className="truncate">{item.label}</span>
+              <span className="flex-1 truncate text-left">{item.label}</span>
+              {item.id === 'billing' && billCartCount > 0 && (
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-amber-950">
+                  {billCartCount}
+                </span>
+              )}
             </button>
           );
         })}

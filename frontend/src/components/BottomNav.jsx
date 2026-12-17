@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Home, ReceiptIndianRupee, BookOpenCheck, Package, Store } from 'lucide-react';
 
-export default function BottomNav({ activeTab, onNavigate }) {
+export default function BottomNav({ activeTab, billCartCount = 0, onNavigate }) {
   const { t } = useTranslation();
 
   const tabs = [
@@ -37,13 +37,18 @@ export default function BottomNav({ activeTab, onNavigate }) {
               }`}
             >
               <div
-                className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors ${
+                className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${
                   isActive
                     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
                     : 'bg-transparent'
                 }`}
               >
                 <Icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 2} />
+                {tab.id === 'billing' && billCartCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-amber-950 ring-1 ring-white dark:ring-stone-950">
+                    {billCartCount}
+                  </span>
+                )}
               </div>
               <span className="text-[11px] leading-tight truncate max-w-full">{tab.label}</span>
             </button>

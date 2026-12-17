@@ -487,8 +487,8 @@ export default function Mahajan({
                         required
                         autoFocus
                         type="number"
-                        min="1"
-                        step="1"
+                        min="0.01"
+                        step="0.01"
                         inputMode="decimal"
                         value={txAmount}
                         onChange={(e) => {
@@ -710,8 +710,8 @@ export default function Mahajan({
                   <input
                     required
                     type="number"
-                    min="1"
-                    step="1"
+                    min="0.01"
+                    step="0.01"
                     inputMode="decimal"
                     value={expAmount}
                     onChange={(e) => {

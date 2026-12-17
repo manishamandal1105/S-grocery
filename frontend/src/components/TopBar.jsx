@@ -59,6 +59,7 @@ export default function TopBar({
               <img
                 src={shop.image_url}
                 alt={shop.shop_name}
+                referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -75,8 +76,18 @@ export default function TopBar({
           </div>
         </div>
 
-        {/* Desktop Page Title */}
+        {/* Desktop Page Title + Shop Avatar */}
         <div className="hidden md:flex items-center gap-3">
+          {shop?.image_url && (
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-50 ring-1 ring-stone-200 dark:ring-white/15">
+              <img
+                src={shop.image_url}
+                alt={shop.shop_name}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          )}
           <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-100">
             {pageTitles[activeTab] || t('app.name')}
           </h2>

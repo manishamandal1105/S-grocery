@@ -254,10 +254,7 @@ export async function saveShopProfile(shopId, profile) {
     created_at: existing?.created_at || new Date().toISOString(),
   };
   await db.shops.put(record);
-  // Sync shop profile without blocking setup UI if backend cold-starts
-  runOrQueue('UPSERT_SHOP', record, shopId).catch((err) => {
-    console.warn('Background shop sync deferred:', err);
-  });
+  await runOrQueue('UPSERT_SHOP', record, shopId);
   return record;
 }
 

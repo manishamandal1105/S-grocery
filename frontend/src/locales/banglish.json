@@ -159,7 +159,8 @@
     "speakingNow": "Bolche...",
     "showingLimitedItems": "{{total}}tar moddhe {{shown}}ta jinis dekhacche. Search korun ba Sob Dekhun.",
     "showAllItems": "Sob Dekhun ({{total}})",
-    "outOfStockAddedWarning": "Out-of-stock jinis ({{name}}) add hoyeche — stock minus hobe."
+    "outOfStockAddedWarning": "Out-of-stock jinis ({{name}}) add hoyeche — stock minus hobe.",
+    "clearCart": "Clear"
   },
   "khata": {
     "title": "Digital Baki Khata",
